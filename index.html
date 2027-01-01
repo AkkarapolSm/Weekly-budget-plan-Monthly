@@ -1,0 +1,4149 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แผนงบประมาณรายอาทิตย์ → รายเดือน (ออม 10% + แบ่งสัดส่วนอัตโนมัติ)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', '"Prompt"', 'sans-serif'],
+            display: ['"Prompt"', '"Noto Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            surface: '#121212',
+            card: '#1c1c1e',
+            cardHover: '#242427',
+            borderSubtle: '#2e2e32',
+            billBlue: '#1a73e8',
+            petAmber: '#f9ab00',
+            livingGreen: '#34a853',
+            savingTeal: '#14b8a6',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #121212;
+      color: #f3f4f6;
+      font-family: 'Noto Sans Thai', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #3a3a3f;
+      border-radius: 999px;
+      outline: none;
+      transition: background 0.2s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #93c5fd;
+      border: 2px solid #1c1c1e;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease, background-color 0.2s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #93c5fd;
+      border: 2px solid #1c1c1e;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .slider-blue::-webkit-slider-thumb { background: #60a5fa; }
+    .slider-amber::-webkit-slider-thumb { background: #fbbf24; }
+    .slider-green::-webkit-slider-thumb { background: #4ade80; }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    .category-content {
+      transition: max-height 0.28s ease, opacity 0.22s ease;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen px-3 py-5 sm:px-6 sm:py-8">
+  <div class="max-w-4xl mx-auto space-y-5">
+
+    <!-- Main Budget Card -->
+    <div class="bg-card border border-borderSubtle rounded-3xl p-5 sm:p-7 shadow-2xl">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="todayCalendarBadge" class="inline-flex items-center gap-1.5 text-xs font-medium bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2.5 py-1 rounded-full">
+               กำลังโหลดวันที่...
+            </span>
+            <div class="inline-flex items-center gap-1 bg-[#141416] border border-borderSubtle rounded-full px-2.5 py-0.5 text-xs">
+              <span class="text-zinc-500">รอบเดือน:</span>
+              <select id="calendarMonthSelect" onchange="onCalendarMonthYearChange()" class="bg-transparent text-zinc-200 font-medium focus:outline-none cursor-pointer"></select>
+              <select id="calendarYearSelect" onchange="onCalendarMonthYearChange()" class="bg-transparent text-zinc-200 font-medium focus:outline-none cursor-pointer"></select>
+              <button type="button" onclick="jumpToCurrentMonth()" title="กลับไปเดือนปัจจุบัน" class="ml-1 text-[10px] px-1.5 py-0.5 rounded-md bg-[#232328] hover:bg-blue-500/20 text-zinc-300 hover:text-blue-300 transition-colors">วันนี้</button>
+            </div>
+          </div>
+          <h1 class="font-display text-xl sm:text-2xl font-semibold text-white tracking-tight">
+            แผนงบประมาณรายอาทิตย์ → รายเดือน
+          </h1>
+          <p class="text-sm text-zinc-400 mt-1">
+            หักเก็บออม <span class="text-teal-400 font-medium">10% ก่อนใช้</span> และแบ่งสัดส่วนค่าใช้จ่ายอัตโนมัติตามรายรับจริงในแต่ละอาทิตย์
+          </p>
+        </div>
+
+        <!-- View Mode Toggle & Google Sheet Actions -->
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <div class="flex items-center bg-[#141416] border border-borderSubtle rounded-2xl p-1">
+            <button id="viewWeeklyBtn" onclick="setViewMode('weekly')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all">
+              ต่ออาทิตย์
+            </button>
+            <button id="viewMonthlyBtn" onclick="setViewMode('monthly')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all">
+              ต่อเดือน
+            </button>
+          </div>
+
+          <button
+            id="syncFromSheetBtn"
+            type="button"
+            onclick="syncFromGoogleSheet(false)"
+            title="ดึงข้อมูลล่าสุดจาก Google Sheet มาซิงก์บนเครื่องนี้"
+            class="flex items-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs sm:text-sm font-medium bg-[#141416] hover:bg-[#242427] border border-borderSubtle text-zinc-200 hover:text-white transition-all"
+          >
+            <svg id="syncFromSheetIcon" class="w-4 h-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span id="syncFromSheetBtnText" class="hidden sm:inline">ดึงจาก Sheet</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openSaveSheetModal()"
+            class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 transition-all"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span>บันทึกไป Google Sheet</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openSheetConfigModal()"
+            title="ตั้งค่าการเชื่อมต่อ Google Sheet"
+            class="relative flex items-center justify-center p-2.5 rounded-2xl bg-[#141416] hover:bg-[#242427] border border-borderSubtle text-zinc-300 hover:text-white transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span id="sheetStatusDot" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-card"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Big KPI Metrics -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-borderSubtle bg-[#161618] border border-borderSubtle rounded-2xl py-4 px-2 mb-5">
+        <div class="flex flex-col items-center justify-center py-2.5 sm:py-1 px-3 text-center">
+          <span id="kpiSavingsLabel" class="text-xs text-zinc-400 mb-1">หักเก็บออมทันที (10%) / อาทิตย์</span>
+          <span id="kpiWeeklySavings" class="font-display text-2xl sm:text-3xl font-bold text-teal-400 tabular-nums">฿150</span>
+          <span id="kpiMonthlySavingsSub" class="text-[11px] text-zinc-500 mt-0.5">(รวม ฿600 / เดือน)</span>
+        </div>
+
+        <div class="flex flex-col items-center justify-center py-2.5 sm:py-1 px-3 text-center">
+          <span class="text-xs text-zinc-400 mb-1">หักเก็บจ่ายบิล / อาทิตย์</span>
+          <span id="kpiWeeklyDeduction" class="font-display text-2xl sm:text-3xl font-bold text-blue-400 tabular-nums">฿556.50</span>
+          <span id="kpiWeeklyRounded" class="text-[11px] text-zinc-500 mt-0.5">(แนะนำปัดขึ้นเป็น ฿560)</span>
+        </div>
+
+        <div class="flex flex-col items-center justify-center py-2.5 sm:py-1 px-3 text-center">
+          <span class="text-xs text-zinc-400 mb-1">งบกินอยู่ประจำวัน / อาทิตย์</span>
+          <span id="kpiWeeklyLiving" class="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums">฿793.50</span>
+          <span id="kpiDailyLivingSub" class="text-[11px] text-zinc-500 mt-0.5">(เฉลี่ย ~฿113.36 / วัน)</span>
+        </div>
+      </div>
+
+      <!-- Shortfall Warning Banner (shown only if weekly income cannot cover savings + fixed bills) -->
+      <div id="shortfallAlert" class="hidden mb-5 bg-amber-500/10 border border-amber-500/35 text-amber-200 rounded-2xl px-4 py-3 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-start gap-2.5">
+          <span class="text-amber-400 text-base leading-none mt-0.5">⚠️</span>
+          <span id="shortfallText">งบอาทิตย์นี้ไม่พอหักบิลคงที่และเก็บออม 10%</span>
+        </div>
+        <button onclick="setAllocationMode('proportional')" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-medium border border-amber-500/30 transition-colors self-start sm:self-center">
+          สลับเป็นแบ่งสัดส่วนทั้งหมด
+        </button>
+      </div>
+
+      <!-- Income, Savings % & Weeks Controls -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-5">
+        <!-- Weekly Income Input + Quick Presets -->
+        <div class="md:col-span-6">
+          <label for="weeklyIncomeInput" class="block text-sm font-medium text-zinc-200 mb-2">
+            รายรับอาทิตย์นี้ (บาท)
+          </label>
+          <div class="flex items-center bg-[#141416] border border-borderSubtle focus-within:border-blue-500/80 rounded-2xl px-4 py-2.5 transition-colors">
+            <span class="text-zinc-400 text-lg font-medium mr-3">฿</span>
+            <input
+              id="weeklyIncomeInput"
+              type="number"
+              min="0"
+              step="50"
+              class="w-full bg-transparent text-white text-right text-xl font-semibold focus:outline-none tabular-nums"
+              placeholder="1500"
+            />
+          </div>
+          <!-- Quick Preset Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 mt-2">
+            <span class="text-[11px] text-zinc-500 mr-1">ทดลองงบ:</span>
+            <button type="button" onclick="setWeeklyIncome(1200)" class="preset-income-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition-all" data-amount="1200">฿1,200</button>
+            <button type="button" onclick="setWeeklyIncome(1400)" class="preset-income-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition-all" data-amount="1400">฿1,400</button>
+            <button type="button" onclick="setWeeklyIncome(1500)" class="preset-income-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition-all" data-amount="1500">฿1,500</button>
+            <button type="button" onclick="setWeeklyIncome(2000)" class="preset-income-btn px-2.5 py-1 rounded-lg text-xs font-medium border transition-all" data-amount="2000">฿2,000</button>
+          </div>
+          <p class="text-xs text-zinc-500 mt-1.5 flex items-center justify-between">
+            <span>ประมาณการรายรับต่อเดือน:</span>
+            <span id="monthlyIncomeDisplay" class="text-zinc-300 font-medium tabular-nums">฿6,000 / เดือน</span>
+          </p>
+        </div>
+
+        <!-- Target Savings % -->
+        <div class="md:col-span-3">
+          <label for="savingsPctInput" class="block text-sm font-medium text-zinc-200 mb-2">
+            เป้าหมายเก็บออม (%)
+          </label>
+          <div class="flex items-center bg-[#141416] border border-borderSubtle focus-within:border-teal-500/80 rounded-2xl px-3.5 py-2.5 transition-colors">
+            <input
+              id="savingsPctInput"
+              type="number"
+              min="0"
+              max="80"
+              step="1"
+              class="w-full bg-transparent text-teal-400 text-right text-xl font-semibold focus:outline-none tabular-nums"
+              value="10"
+            />
+            <span class="text-zinc-400 text-base font-medium ml-2">%</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-2">
+            <button type="button" onclick="setSavingsPct(10)" class="preset-save-btn flex-1 py-1 rounded-lg text-xs font-medium border transition-all" data-pct="10">10%</button>
+            <button type="button" onclick="setSavingsPct(15)" class="preset-save-btn flex-1 py-1 rounded-lg text-xs font-medium border transition-all" data-pct="15">15%</button>
+            <button type="button" onclick="setSavingsPct(20)" class="preset-save-btn flex-1 py-1 rounded-lg text-xs font-medium border transition-all" data-pct="20">20%</button>
+          </div>
+          <p class="text-[11px] text-zinc-500 mt-1.5 text-center">หักเก็บก่อนแบ่งใช้</p>
+        </div>
+
+        <!-- Weeks Count (4 Fixed Pay Cycles: 1, 7, 14, 21) -->
+        <div class="md:col-span-3">
+          <label class="block text-sm font-medium text-zinc-200 mb-2">
+            รอบรับเงิน / เดือน
+          </label>
+          <div class="flex flex-col items-center justify-center bg-[#141416] border border-blue-500/40 rounded-2xl px-3 py-2 h-[54px]">
+            <span id="calendarWeeksCountDisplay" class="font-display text-lg font-bold text-blue-300 leading-tight">4 งวด / เดือน</span>
+            <span id="calendarDaysInMonthDisplay" class="text-[10px] text-zinc-400 leading-tight mt-0.5">วันที่ 1, 7, 14, 21 • ม.ค. 2570 (31 วัน)</span>
+          </div>
+          <p class="text-[11px] text-zinc-500 mt-1.5 text-center">หารบิล 4 ครั้ง • ค่ากินอิงวันปฏิทินจริง</p>
+        </div>
+      </div>
+
+      <!-- Allocation Mode Selector -->
+      <div class="bg-[#161618] border border-borderSubtle rounded-2xl p-3.5 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold text-zinc-200">รูปแบบการแบ่งงบอัตโนมัติ (จาก 90% หลังหักออม)</div>
+            <div id="allocationModeDesc" class="text-[11px] text-zinc-400 mt-0.5">
+              หักบิลรายเดือนและของใช้/สัตว์เลี้ยงให้ครบก่อน แล้วนำเงินที่เหลือมาปรับสัดส่วนค่ากินอยู่ประจำวันอัตโนมัติ
+            </div>
+          </div>
+          <div class="flex items-center bg-[#101012] border border-borderSubtle rounded-xl p-1 shrink-0 self-start sm:self-center">
+            <button id="modeFixedBtn" onclick="setAllocationMode('fixed_bills')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all">
+              ล็อกบิลคงที่ + ปรับค่ากินอยู่
+            </button>
+            <button id="modePropBtn" onclick="setAllocationMode('proportional')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all">
+              แบ่งตามสัดส่วน % ทั้งหมด
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stacked Proportional Bar Chart -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-medium text-zinc-200">สัดส่วนรายจ่ายและเงินออม</span>
+          <span id="barLegendSummary" class="text-xs text-zinc-400 tabular-nums">รายรับ ฿1,500 / อาทิตย์</span>
+        </div>
+        <div class="w-full h-3.5 bg-[#2a2a2e] rounded-full overflow-hidden flex">
+          <div id="barBills" class="h-full bg-billBlue transition-all duration-300" style="width: 20%" title="ค่าบิลและบริการรายเดือน"></div>
+          <div id="barPersonal" class="h-full bg-petAmber transition-all duration-300" style="width: 17%" title="ของใช้ส่วนตัวและสัตว์เลี้ยง"></div>
+          <div id="barLiving" class="h-full bg-livingGreen transition-all duration-300" style="width: 53%" title="ค่ากินอยู่ประจำวัน"></div>
+          <div id="barSavings" class="h-full bg-savingTeal transition-all duration-300" style="width: 10%" title="เงินออมคงเหลือ"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5 text-xs text-zinc-400">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-billBlue"></span>
+            <span>บิลรายเดือน <strong id="pctBillsLegend" class="text-zinc-200 font-medium">20%</strong></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-petAmber"></span>
+            <span>ส่วนตัว/สัตว์เลี้ยง <strong id="pctPersonalLegend" class="text-zinc-200 font-medium">17%</strong></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-livingGreen"></span>
+            <span>กินอยู่ประจำวัน <strong id="pctLivingLegend" class="text-zinc-200 font-medium">53%</strong></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-savingTeal"></span>
+            <span>เงินออม <strong id="pctSavingsLegend" class="text-teal-300 font-medium">10%</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Categories Container -->
+      <div id="categoriesContainer" class="space-y-4">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <p class="text-xs text-zinc-500 mt-5 text-center sm:text-left">
+        * ข้อมูลทั้งหมดถูกบันทึกอัตโนมัติในเบราว์เซอร์ (LocalStorage) ปรับสไลเดอร์เพื่อเปลี่ยนยอดบิลหรือสัดส่วนค่าน้ำหนักของแต่ละรายการได้ทันที
+      </p>
+    </div>
+
+    <!-- Weekly Sinking Fund & Variable Income Tracker -->
+    <div class="bg-card border border-borderSubtle rounded-3xl p-5 sm:p-7 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-white flex items-center gap-2 flex-wrap">
+            <span>กระเป๋าหักเก็บรายอาทิตย์</span>
+            <span class="text-xs font-normal bg-teal-500/15 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full">กรอกรายรับต่างกันแต่ละอาทิตย์ได้</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            ใส่รายรับจริงของแต่ละอาทิตย์ (เช่น 1200, 1400, 1500, 2000) แล้วติ๊กเมื่อหักเก็บออม 10% และจ่ายเข้ากล่องบิลแล้ว
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onclick="openSaveSheetModal()"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>ส่งไป Google Sheet</span>
+          </button>
+          <button
+            onclick="openResetModal()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#27272b] hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-borderSubtle hover:border-red-500/40 transition-all"
+          >
+            รีเซ็ตเดือนใหม่
+          </button>
+        </div>
+      </div>
+
+      <!-- Overall Progress: Bill Box + Total Savings -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
+        <div class="md:col-span-2 bg-[#161618] border border-borderSubtle rounded-2xl p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+            <div>
+              <span class="text-xs text-zinc-400">ยอดสะสมใน "กล่องจ่ายบิล" (บิลรายเดือน + ของใช้/สัตว์เลี้ยง)</span>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="accumulatedAmount" class="font-display text-2xl font-bold text-white tabular-nums">฿0</span>
+                <span id="targetBillAmount" class="text-sm text-zinc-400 tabular-nums">/ ฿2,226</span>
+              </div>
+            </div>
+            <div id="trackerStatusBadge" class="text-xs font-medium px-3 py-1.5 rounded-full bg-zinc-800 text-zinc-300 self-start sm:self-center">
+              ยังไม่ครบเป้าหมาย
+            </div>
+          </div>
+          <div class="w-full h-3 bg-[#2a2a2e] rounded-full overflow-hidden">
+            <div id="trackerProgressBar" class="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-[#161618] border border-teal-500/25 rounded-2xl p-4 flex flex-col justify-between">
+          <span class="text-xs text-zinc-400">เงินเก็บออมสะสม (ติ๊กแล้ว)</span>
+          <div class="my-1">
+            <span id="accumulatedSavingsAmount" class="font-display text-2xl font-bold text-teal-400 tabular-nums">฿0</span>
+          </div>
+          <span id="projectedMonthlySavingsText" class="text-[11px] text-zinc-500 tabular-nums">เป้ารวมทั้งเดือน: ฿600</span>
+        </div>
+      </div>
+
+      <!-- Weekly Cards Grid -->
+      <div id="weeklyTrackerGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+
+    <!-- Daily Food / Living Expense Tracker -->
+    <div class="bg-card border border-borderSubtle rounded-3xl p-5 sm:p-7 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-white flex items-center gap-2 flex-wrap">
+            <span>บันทึกค่ากินรายวัน (หักลบจนครบอาทิตย์)</span>
+            <span id="dailyTrackerWeekBadge" class="text-xs font-normal bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">สัปดาห์ที่ 1</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            กรอกค่ากินแต่ละวัน ระบบจะหักลบจากงบกินอยู่ประจำอาทิตย์ให้อัตโนมัติ พร้อมคำนวณงบคงเหลือต่อวัน
+          </p>
+        </div>
+
+        <div id="dailyHeaderActions" class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <!-- Rendered dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Week Tabs -->
+      <div id="dailyWeekTabs" class="flex flex-wrap items-center gap-1.5 mb-5">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <!-- Daily Budget Summary Strip -->
+      <div class="bg-[#161618] border border-borderSubtle rounded-2xl p-4 mb-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+          <div>
+            <div class="text-[11px] text-zinc-400">งบกินอยู่ทั้งอาทิตย์</div>
+            <div id="dailyWeeklyBudgetVal" class="font-display text-lg sm:text-xl font-bold text-white tabular-nums mt-0.5">฿0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-zinc-400">ใช้ไปแล้วสะสม</div>
+            <div id="dailySpentTotalVal" class="font-display text-lg sm:text-xl font-bold text-amber-400 tabular-nums mt-0.5">฿0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-zinc-400">คงเหลือใช้ได้</div>
+            <div id="dailyRemainingVal" class="font-display text-lg sm:text-xl font-bold text-emerald-400 tabular-nums mt-0.5">฿0</div>
+          </div>
+          <div>
+            <div id="dailyPerDayLeftLabel" class="text-[11px] text-zinc-400">เฉลี่ยใช้ได้ / วันที่เหลือ</div>
+            <div id="dailyPerDayLeftVal" class="font-display text-lg sm:text-xl font-bold text-teal-400 tabular-nums mt-0.5">฿0</div>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-[#2a2a2e] rounded-full overflow-hidden">
+          <div id="dailyFoodProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-zinc-500 mt-1.5">
+          <span id="dailyLoggedDaysText">บันทึกแล้ว 0/7 วัน</span>
+          <span id="dailyUsedPctText" class="tabular-nums">ใช้ไป 0%</span>
+        </div>
+      </div>
+
+      <!-- 7-Day Expense Rows -->
+      <div id="dailyFoodRows" class="space-y-2.5">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+
+    <!-- Extra Income (รายรับพิเศษ) -->
+    <div class="bg-card border border-borderSubtle rounded-3xl p-5 sm:p-7 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-white flex items-center gap-2 flex-wrap">
+            <span>รายรับพิเศษ</span>
+            <span id="extraIncomeTotalBadge" class="text-xs font-semibold bg-teal-500/15 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full tabular-nums">+฿0</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+            บันทึกรายได้เสริม โบนัส หรือเงินพิเศษนอกเหนือจากงวดปกติ และเลือกจัดสรรเข้าเงินออม บิล หรือค่ากินได้ทันที
+          </p>
+        </div>
+
+        <button
+          id="saveExtraIncomeSheetBtn"
+          type="button"
+          onclick="saveExtraIncomesToSheet()"
+          class="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white shadow-lg shadow-teal-950/40 transition-all shrink-0"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span id="saveExtraIncomeBtnText">บันทึกรายรับพิเศษลง Sheet</span>
+        </button>
+      </div>
+
+      <!-- Add Extra Income Form -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-[#161618] border border-borderSubtle rounded-2xl p-3.5 mb-4">
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] text-zinc-400 mb-1">วันที่รับเงิน</label>
+          <input
+            id="extraIncomeDate"
+            type="date"
+            class="w-full bg-[#101012] border border-borderSubtle focus:border-teal-500 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none"
+          />
+        </div>
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] text-zinc-400 mb-1">รายการรายรับพิเศษ</label>
+          <input
+            id="extraIncomeTitle"
+            type="text"
+            placeholder="เช่น งานพิเศษ, โบนัส, ขายของ"
+            class="w-full bg-[#101012] border border-borderSubtle focus:border-teal-500 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] text-zinc-400 mb-1">จำนวนเงิน (บาท)</label>
+          <input
+            id="extraIncomeAmount"
+            type="number"
+            min="0"
+            step="10"
+            placeholder="500"
+            class="w-full bg-[#101012] border border-borderSubtle focus:border-teal-500 rounded-xl px-2.5 py-2 text-xs text-right font-semibold text-white focus:outline-none tabular-nums"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] text-zinc-400 mb-1">จัดสรรเข้า</label>
+          <select
+            id="extraIncomeAlloc"
+            class="w-full bg-[#101012] border border-borderSubtle focus:border-teal-500 rounded-xl px-2 py-2 text-xs text-white focus:outline-none"
+          >
+            <option value="savings">เก็บออม 100%</option>
+            <option value="living">เพิ่มงบกินอยู่</option>
+            <option value="bills">เข้ากล่องจ่ายบิล</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2 flex items-end">
+          <button
+            type="button"
+            onclick="addExtraIncome()"
+            class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-teal-600/25 hover:bg-teal-600/40 text-teal-200 border border-teal-500/40 transition-colors"
+          >
+            + เพิ่มรายรับ
+          </button>
+        </div>
+      </div>
+
+      <!-- Extra Income List -->
+      <div id="extraIncomeList" class="space-y-2">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center text-xs text-zinc-600 pb-4 space-y-1">
+      <div>แผนงบประมาณรายอาทิตย์ → รายเดือน • หักออม 10% ก่อนใช้ + ปรับงบตามรายรับจริง</div>
+      <div id="lastSheetSyncFooter" class="hidden text-emerald-500/80"></div>
+    </div>
+  </div>
+
+  <!-- Add Custom Expense Modal -->
+  <div id="addItemModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-card border border-borderSubtle rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <h3 class="font-display text-lg font-semibold text-white mb-1">เพิ่มรายการรายจ่ายใหม่</h3>
+      <p id="addItemCategoryLabel" class="text-xs text-zinc-400 mb-5">หมวดหมู่: -</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">ชื่อรายการ</label>
+          <input
+            id="newItemName"
+            type="text"
+            placeholder="เช่น ค่าโทรศัพท์, ค่าน้ำ-ค่าไฟ"
+            class="w-full bg-[#141416] border border-borderSubtle focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1.5">จำนวนเงินฐาน (บาท)</label>
+            <input
+              id="newItemAmount"
+              type="number"
+              min="0"
+              step="10"
+              placeholder="300"
+              class="w-full bg-[#141416] border border-borderSubtle focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none tabular-nums"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1.5">ประเภทการจ่าย</label>
+            <select
+              id="newItemFreq"
+              class="w-full bg-[#141416] border border-borderSubtle focus:border-blue-500 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"
+            >
+              <option value="monthly">รายเดือน (หักเฉลี่ย)</option>
+              <option value="weekly">รายอาทิตย์</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 mt-6">
+        <button onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:text-white bg-[#262629] hover:bg-[#323236] transition-colors">
+          ยกเลิก
+        </button>
+        <button onclick="confirmAddItem()" class="px-5 py-2 rounded-xl text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors">
+          เพิ่มรายการ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-card border border-borderSubtle rounded-3xl w-full max-w-sm p-6 shadow-2xl">
+      <h3 class="font-display text-lg font-semibold text-white mb-2">รีเซ็ตเดือนใหม่?</h3>
+      <p class="text-sm text-zinc-400 mb-6">
+        เลือกได้ว่าจะล้างเฉพาะเครื่องหมายติ๊กและรายรับรายสัปดาห์เพื่อเริ่มเดือนใหม่ หรือคืนค่าตัวเลขทั้งหมดกลับเป็นค่าเริ่มต้น
+      </p>
+      <div class="flex flex-col gap-2.5">
+        <button onclick="resetChecksOnly()" class="w-full py-2.5 rounded-xl text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors">
+          ล้างเฉพาะติ๊กสัปดาห์ (เก็บตัวเลขเดิมไว้)
+        </button>
+        <button onclick="resetAllDefaults()" class="w-full py-2.5 rounded-xl text-sm font-medium text-red-300 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 transition-colors">
+          คืนค่าเริ่มต้นทั้งหมด
+        </button>
+        <button onclick="closeResetModal()" class="w-full py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-white bg-[#262629] transition-colors">
+          ยกเลิก
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save to Google Sheet Modal -->
+  <div id="saveSheetModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-card border border-borderSubtle rounded-3xl w-full max-w-md p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-display text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span>บันทึกข้อมูลไป Google Sheet</span>
+          </h3>
+          <p class="text-xs text-zinc-400 mt-0.5">ส่งสรุปแผนงบประมาณและยอดหักเก็บรายสัปดาห์เข้าสเปรดชีต</p>
+        </div>
+        <button onclick="closeSaveSheetModal()" class="text-zinc-500 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Warning if URL not configured -->
+      <div id="sheetNotConfiguredAlert" class="hidden mb-4 bg-amber-500/10 border border-amber-500/35 rounded-2xl p-3.5 text-xs text-amber-200 space-y-2">
+        <div class="font-medium">ยังไม่ได้เชื่อมต่อ Google Sheet</div>
+        <p class="text-amber-200/80">กรุณาวางลิงก์ Google Apps Script Web App URL ก่อนส่งข้อมูลครั้งแรก</p>
+        <button
+          type="button"
+          onclick="closeSaveSheetModal(); openSheetConfigModal();"
+          class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-100 font-medium transition-colors"
+        >
+          ไปตั้งค่า Google Sheet →
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="sheetPeriodInput" class="block text-xs font-medium text-zinc-300 mb-1.5">เดือน / รอบบิลที่บันทึก</label>
+          <input
+            id="sheetPeriodInput"
+            type="text"
+            placeholder="เช่น ม.ค. 2570 หรือ สัปดาห์ที่ 1"
+            class="w-full bg-[#141416] border border-borderSubtle focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="sheetNoteInput" class="block text-xs font-medium text-zinc-300 mb-1.5">หมายเหตุ (ไม่บังคับ)</label>
+          <input
+            id="sheetNoteInput"
+            type="text"
+            placeholder="เช่น เงินเดือนออก, มีรายได้เสริม"
+            class="w-full bg-[#141416] border border-borderSubtle focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+          />
+        </div>
+
+        <!-- Week Selection -->
+        <div class="bg-[#141416] border border-borderSubtle rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-zinc-300">เลือกสัปดาห์ที่จะส่งข้อมูล</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="selectCheckedWeeksForSheet()" class="text-[11px] px-2 py-0.5 rounded-lg bg-[#222226] hover:bg-[#2c2c32] text-zinc-300 transition-colors">เฉพาะที่ติ๊กแล้ว</button>
+              <button type="button" onclick="selectAllWeeksForSheet()" class="text-[11px] px-2 py-0.5 rounded-lg bg-[#222226] hover:bg-[#2c2c32] text-zinc-300 transition-colors">ทั้งเดือน</button>
+            </div>
+          </div>
+          <div id="sheetWeekSelector" class="flex flex-wrap gap-1.5">
+            <!-- Rendered dynamically by JS -->
+          </div>
+          <div id="sheetNoWeekWarning" class="hidden text-[11px] text-amber-300">
+            ⚠️ ยังไม่ได้เลือกสัปดาห์ที่จะส่ง กรุณากดเลือกสัปดาห์ด้านบนอย่างน้อย 1 สัปดาห์
+          </div>
+        </div>
+
+        <!-- Data Selection -->
+        <div class="bg-[#141416] border border-borderSubtle rounded-2xl p-3.5 space-y-2">
+          <div class="text-xs font-medium text-zinc-300 mb-1">เลือกแผ่นงานที่จะส่งข้อมูล</div>
+          <label class="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+            <input id="optSendWeeks" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500" />
+            <span>บันทึกรายสัปดาห์ <span id="optWeeksSelectedLabel" class="text-emerald-400">(เฉพาะสัปดาห์ที่เลือก)</span></span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+            <input id="optSendSummary" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 disabled:opacity-40" />
+            <span>สรุปรายเดือน <span id="optSummaryGateLabel" class="text-zinc-500">(รอครบทั้งเดือนก่อน)</span></span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+            <input id="optSendItems" type="checkbox" class="w-4 h-4 rounded accent-emerald-500" />
+            <span>รายการค่าใช้จ่าย (ทุกหมวดหมู่ × <span id="optItemsWeeksCount">1</span> สัปดาห์)</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+            <input id="optSendDailyFood" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500" />
+            <span>บันทึกค่ากินรายวัน <span id="optDailyFoodCountLabel" class="text-emerald-400">(0 รายการ)</span></span>
+          </label>
+        </div>
+
+        <!-- Preview Box -->
+        <div class="bg-[#161618] border border-borderSubtle rounded-2xl p-3.5 text-xs space-y-1.5">
+          <div class="text-zinc-400 font-medium mb-1">ตัวอย่างข้อมูลที่จะส่งจริง</div>
+          <div class="flex justify-between">
+            <span class="text-zinc-400">สัปดาห์ที่จะส่ง:</span>
+            <span id="previewCheckedWeeks" class="text-emerald-400 font-semibold">0/4 สัปดาห์</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-400">รายรับรวม (ที่ส่ง):</span>
+            <span id="previewTotalIncome" class="text-white font-semibold tabular-nums">฿0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-400">เงินออมรวม (ที่ส่ง):</span>
+            <span id="previewAccSavings" class="text-teal-400 font-semibold tabular-nums">฿0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-400">กล่องจ่ายบิลรวม (ที่ส่ง):</span>
+            <span id="previewAccBills" class="text-blue-400 font-semibold tabular-nums">฿0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-zinc-400">งบกินอยู่รวม (ที่ส่ง):</span>
+            <span id="previewAccLiving" class="text-emerald-400 font-semibold tabular-nums">฿0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2.5 mt-6">
+        <button
+          type="button"
+          onclick="closeSaveSheetModal(); openSheetConfigModal();"
+          class="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-2"
+        >
+          ตั้งค่า URL / ดูโค้ด
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button onclick="closeSaveSheetModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:text-white bg-[#262629] hover:bg-[#323236] transition-colors">
+            ยกเลิก
+          </button>
+          <button
+            id="confirmSendSheetBtn"
+            onclick="submitToGoogleSheet()"
+            class="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <span id="sendSheetBtnText">ยืนยันส่งข้อมูล</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheet Config Modal -->
+  <div id="sheetConfigModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-card border border-borderSubtle rounded-3xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-display text-lg font-semibold text-white">ตั้งค่าเชื่อมต่อ Google Sheet</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">เชื่อมต่อผ่าน Google Apps Script Web App (ฟรี ไม่ต้องใช้เซิร์ฟเวอร์)</p>
+        </div>
+        <button onclick="closeSheetConfigModal()" class="text-zinc-500 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="sheetWebAppUrlInput" class="block text-xs font-medium text-zinc-300 mb-1.5">
+            Google Apps Script Web App URL
+          </label>
+          <input
+            id="sheetWebAppUrlInput"
+            type="url"
+            placeholder="https://script.google.com/macros/s/xxxxx/exec"
+            class="w-full bg-[#141416] border border-borderSubtle focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none font-mono"
+          />
+          <div id="sheetTestStatus" class="hidden mt-2 text-xs rounded-xl px-3 py-2"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="saveSheetConfig()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-colors"
+          >
+            บันทึกลิงก์
+          </button>
+          <button
+            id="testSheetBtn"
+            type="button"
+            onclick="testSheetConnection()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition-colors"
+          >
+            ทดสอบการเชื่อมต่อ
+          </button>
+          <a
+            id="openLinkedSheetBtn"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-zinc-200 bg-[#262629] hover:bg-[#323236] border border-borderSubtle transition-colors"
+          >
+            เปิด Google Sheet ↗
+          </a>
+        </div>
+
+        <!-- Step-by-step Instructions -->
+        <div class="bg-[#141416] border border-borderSubtle rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-zinc-200">วิธีตั้งค่า (ทำครั้งเดียว ~2 นาที)</span>
+            <button
+              type="button"
+              onclick="copyAppsScriptCode()"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+              <span>คัดลอกโค้ด Apps Script</span>
+            </button>
+          </div>
+          <ol class="list-decimal list-inside text-xs text-zinc-400 space-y-1.5 leading-relaxed">
+            <li>สร้างหรือเปิด <strong class="text-zinc-200">Google Sheets</strong> ที่ต้องการใช้เก็บข้อมูล</li>
+            <li>คลิกเมนู <strong class="text-zinc-200">ส่วนขยาย (Extensions) → Apps Script</strong></li>
+            <li>ลบโค้ดเดิมทั้งหมด แล้วกดปุ่ม <strong class="text-teal-300">คัดลอกโค้ด Apps Script</strong> ด้านบนมาวาง แล้วกดบันทึก (Ctrl+S)</li>
+            <li>กดปุ่ม <strong class="text-zinc-200">ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong></li>
+            <li>เลือกประเภทเป็น <strong class="text-zinc-200">เว็บแอป (Web app)</strong> ตั้งค่า <em>ดำเนินการในฐานะ: ฉัน</em> และ <em>ผู้มีสิทธิ์เข้าถึง: ทุกคน (Anyone)</em> แล้วกด Deploy</li>
+            <li>คัดลอก <strong class="text-zinc-200">Web app URL</strong> ที่ได้มาวางในช่องด้านบนแล้วกด <strong class="text-blue-400">บันทึกลิงก์</strong></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 mt-5">
+        <button
+          type="button"
+          onclick="closeSheetConfigModal(); lockAppPin();"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition-colors"
+        >
+          🔒 ล็อกหน้าเว็บ / เปลี่ยน PIN
+        </button>
+        <button onclick="closeSheetConfigModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:text-white bg-[#262629] hover:bg-[#323236] transition-colors">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Lock Screen Overlay -->
+  <div id="pinLockOverlay" class="fixed inset-0 bg-[#0b0b0d]/95 backdrop-blur-xl hidden items-center justify-center z-[70] p-4">
+    <div class="bg-card border border-borderSubtle rounded-3xl w-full max-w-sm p-6 sm:p-7 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
+      </div>
+      <h2 class="font-display text-xl font-semibold text-white">กรอกรหัสผ่าน PIN</h2>
+      <p class="text-xs text-zinc-400 mt-1 mb-5">
+        ใส่รหัส PIN 4–6 หลักที่ตั้งไว้ใน Google Apps Script เพื่อเข้าดูและบันทึกข้อมูลของคุณ
+      </p>
+
+      <form onsubmit="event.preventDefault(); verifyAndUnlockPin();" class="space-y-3.5">
+        <input
+          id="pinLockInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="off"
+          placeholder="••••••"
+          class="w-full bg-[#141416] border border-borderSubtle focus:border-emerald-500 rounded-2xl px-4 py-3 text-center text-2xl tracking-[0.45em] font-semibold text-white focus:outline-none tabular-nums"
+        />
+
+        <div id="pinLockError" class="hidden text-xs text-red-300 bg-red-500/15 border border-red-500/30 rounded-xl px-3 py-2"></div>
+
+        <button
+          id="pinUnlockBtn"
+          type="submit"
+          class="w-full py-3 rounded-2xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors"
+        >
+          ปลดล็อกและซิงก์ข้อมูล
+        </button>
+      </form>
+
+      <p class="text-[11px] text-zinc-500 mt-4">
+        กรอกครั้งเดียวต่ออุปกรณ์ เบราว์เซอร์จะจำรหัสไว้ให้โดยอัตโนมัติ
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'thai_weekly_sinking_fund_v2';
+
+    const THAI_DAYS_FULL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+    const THAI_DAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+    const THAI_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function getCurrentYearMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    const MAX_CAL_WEEKS = 4; // 4 งวดรับเงินต่อเดือน (วันที่ 1, 7, 14, 21)
+    const MAX_DAILY_WEEKS = 5; // แบ่งค่ากินรายวันสัปดาห์ละ 7 วัน (4 สัปดาห์ใน ก.พ. 28 วัน, 5 สัปดาห์ในเดือน 29–31 วัน)
+    const MAX_DAYS_PER_WEEK = 7;
+
+    function createEmptyDailyExpenses() {
+      return Array.from({ length: MAX_DAILY_WEEKS }, () =>
+        Array.from({ length: MAX_DAYS_PER_WEEK }, () => ({ amount: null, note: '' }))
+      );
+    }
+
+    function createEmptySavedDailyFood() {
+      return Array.from({ length: MAX_DAILY_WEEKS }, () => Array.from({ length: MAX_DAYS_PER_WEEK }, () => null));
+    }
+
+    const DEFAULT_STATE = {
+      selectedMonth: getCurrentYearMonthKey(),
+      weeklyIncome: 1500,
+      weeksCount: 4,
+      savingsTargetPct: 10,
+      allocationMode: 'fixed_bills', // 'fixed_bills' | 'proportional'
+      viewMode: 'weekly', // 'weekly' | 'monthly'
+      checkedWeeks: Array(MAX_CAL_WEEKS).fill(false),
+      weekIncomes: Array(MAX_CAL_WEEKS).fill(null), // null = ใช้ตามรายรับหลัก
+      savedWeeks: Array(MAX_CAL_WEEKS).fill(null), // snapshot ของสัปดาห์ที่บันทึกลง Sheet แล้ว
+      savedDailyFood: createEmptySavedDailyFood(), // snapshot ค่ากินรายวันที่ส่งลง Sheet แล้วแยกทีละวัน
+      activeDailyWeek: 0,
+      dailyExpenses: createEmptyDailyExpenses(),
+      extraIncomes: [], // [{ id, date, title, amount, allocation, synced }]
+      categories: [
+        {
+          key: 'bills',
+          label: 'ค่าบิลและบริการรายเดือน',
+          color: '#1a73e8',
+          sliderClass: 'slider-blue',
+          dotClass: 'bg-billBlue',
+          isSinkingFund: true,
+          open: true,
+          items: [
+            { id: 'net', name: 'ค่าเน็ต', amount: 726, freq: 'monthly', min: 0, max: 2000, step: 10 },
+            { id: 'cremation', name: 'ค่าฌาปนกิจ', amount: 300, freq: 'monthly', min: 0, max: 1000, step: 10 },
+            { id: 'ai', name: 'ค่า AI', amount: 200, freq: 'monthly', min: 0, max: 1500, step: 10 }
+          ]
+        },
+        {
+          key: 'personal',
+          label: 'ของใช้ส่วนตัวและสัตว์เลี้ยง',
+          color: '#f9ab00',
+          sliderClass: 'slider-amber',
+          dotClass: 'bg-petAmber',
+          isSinkingFund: true,
+          open: true,
+          items: [
+            { id: 'pet_food', name: 'ค่าอาหารสัตว์', amount: 700, freq: 'monthly', min: 0, max: 2500, step: 25 },
+            { id: 'personal_care', name: 'ค่าของใช้ส่วนตัว', amount: 300, freq: 'monthly', min: 0, max: 1500, step: 25 }
+          ]
+        },
+        {
+          key: 'living',
+          label: 'ค่ากินอยู่ประจำวัน (ปรับอัตโนมัติตามงบ)',
+          color: '#34a853',
+          sliderClass: 'slider-green',
+          dotClass: 'bg-livingGreen',
+          isSinkingFund: false,
+          open: true,
+          items: [
+            { id: 'food', name: 'ค่าอาหารและเครื่องดื่ม', amount: 2400, freq: 'monthly', min: 0, max: 5000, step: 50 },
+            { id: 'transport', name: 'ค่าเดินทาง / น้ำมัน / เบ็ดเตล็ด', amount: 600, freq: 'monthly', min: 0, max: 2500, step: 50 }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeAddCategoryKey = null;
+    let editingWeekIdx = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        const padArray = (arr, len, fillVal) => {
+          const out = Array.from({ length: len }, (_, i) => (Array.isArray(arr) && i < arr.length ? arr[i] : fillVal));
+          return out;
+        };
+        const daily = Array.from({ length: MAX_DAILY_WEEKS }, (_, wIdx) => {
+          const w = Array.isArray(parsed.dailyExpenses) && parsed.dailyExpenses[wIdx];
+          return Array.from({ length: MAX_DAYS_PER_WEEK }, (_, dIdx) => {
+            const d = Array.isArray(w) && w[dIdx];
+            return {
+              amount: d && d.amount !== null && d.amount !== '' && !isNaN(Number(d.amount)) ? Number(d.amount) : null,
+              note: d && typeof d.note === 'string' ? d.note : ''
+            };
+          });
+        });
+        const savedDaily = Array.from({ length: MAX_DAILY_WEEKS }, (_, wIdx) => {
+          const w = Array.isArray(parsed.savedDailyFood) && parsed.savedDailyFood[wIdx];
+          return Array.from({ length: MAX_DAYS_PER_WEEK }, (_, dIdx) => (Array.isArray(w) && dIdx < w.length ? w[dIdx] : null));
+        });
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          selectedMonth: typeof parsed.selectedMonth === 'string' && /^\d{4}-\d{2}$/.test(parsed.selectedMonth)
+            ? parsed.selectedMonth
+            : getCurrentYearMonthKey(),
+          categories: Array.isArray(parsed.categories) ? parsed.categories : structuredClone(DEFAULT_STATE.categories),
+          checkedWeeks: padArray(parsed.checkedWeeks, MAX_CAL_WEEKS, false),
+          weekIncomes: padArray(parsed.weekIncomes, MAX_CAL_WEEKS, null),
+          savedWeeks: padArray(parsed.savedWeeks, MAX_CAL_WEEKS, null),
+          savedDailyFood: savedDaily,
+          activeDailyWeek: typeof parsed.activeDailyWeek === 'number' ? parsed.activeDailyWeek : 0,
+          dailyExpenses: daily,
+          extraIncomes: Array.isArray(parsed.extraIncomes) ? parsed.extraIncomes : []
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function formatBaht(num, showDecimals = false) {
+      if (isNaN(num)) return '฿0';
+      const abs = Math.abs(num);
+      const formatted = abs.toLocaleString('th-TH', {
+        minimumFractionDigits: showDecimals && Math.abs(abs % 1) > 0.005 ? 2 : 0,
+        maximumFractionDigits: showDecimals ? 2 : 0
+      });
+      return (num < 0 ? '-' : '') + '฿' + formatted;
+    }
+
+    function getSelectedYearMonth() {
+      const key = (state && typeof state.selectedMonth === 'string' && /^\d{4}-\d{2}$/.test(state.selectedMonth))
+        ? state.selectedMonth
+        : getCurrentYearMonthKey();
+      const [yStr, mStr] = key.split('-');
+      return { year: Number(yStr), monthIndex: Number(mStr) - 1 };
+    }
+
+    /**
+     * 4 งวดรับเงินหลักต่อเดือน (วันที่ 1, 7, 14, 21) ใช้สำหรับหักบิลและแบ่งงบ 4 ครั้ง/เดือน
+     */
+    function getCalendarWeeksForMonth(yearArg, monthIndexArg) {
+      const ym = (typeof yearArg === 'number' && typeof monthIndexArg === 'number')
+        ? { year: yearArg, monthIndex: monthIndexArg }
+        : getSelectedYearMonth();
+      const { year, monthIndex } = ym;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const ranges = [
+        { start: 1, end: 7 },
+        { start: 8, end: 14 },
+        { start: 15, end: 21 },
+        { start: 22, end: Math.min(28, daysInMonth) }
+      ];
+
+      return ranges.map((r, idx) => {
+        const days = [];
+        for (let d = r.start; d <= r.end; d++) {
+          days.push(new Date(year, monthIndex, d));
+        }
+        const startDate = days[0];
+        const endDate = days[days.length - 1];
+        const rangeText = `${r.start} – ${r.end} ${THAI_MONTHS_SHORT[monthIndex]} ${year + 543}`;
+        return {
+          weekNumber: idx + 1,
+          payDay: [1, 7, 14, 21][idx],
+          days,
+          daysCount: days.length,
+          startDate,
+          endDate,
+          rangeText
+        };
+      });
+    }
+
+    /**
+     * แบ่งสัปดาห์สำหรับค่ากินรายวันแบบสัปดาห์ละ 7 วันตามปฏิทินจริง (4 สัปดาห์ใน ก.พ. 28 วัน, 5 สัปดาห์ในเดือน 29–31 วัน)
+     */
+    function getDailyCalendarWeeksForMonth(yearArg, monthIndexArg) {
+      const ym = (typeof yearArg === 'number' && typeof monthIndexArg === 'number')
+        ? { year: yearArg, monthIndex: monthIndexArg }
+        : getSelectedYearMonth();
+      const { year, monthIndex } = ym;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const weeks = [];
+      for (let start = 1; start <= daysInMonth; start += 7) {
+        const end = Math.min(start + 6, daysInMonth);
+        const days = [];
+        for (let d = start; d <= end; d++) {
+          days.push(new Date(year, monthIndex, d));
+        }
+        const rangeText = start === end
+          ? `${start} ${THAI_MONTHS_SHORT[monthIndex]} ${year + 543}`
+          : `${start} – ${end} ${THAI_MONTHS_SHORT[monthIndex]} ${year + 543}`;
+        weeks.push({
+          weekNumber: weeks.length + 1,
+          days,
+          daysCount: days.length,
+          startDate: days[0],
+          endDate: days[days.length - 1],
+          rangeText
+        });
+      }
+      return weeks;
+    }
+
+    function syncWeeksCountFromCalendar() {
+      const payWeeks = getCalendarWeeksForMonth();
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      state.weeksCount = payWeeks.length; // คงที่ 4 งวดรับเงินต่อเดือน
+      if (state.activeDailyWeek >= dailyWeeks.length) {
+        state.activeDailyWeek = 0;
+      }
+      return payWeeks;
+    }
+
+    function getDateForWeekDay(weekIdx, dayIdx) {
+      const weeks = getDailyCalendarWeeksForMonth();
+      const w = weeks[weekIdx];
+      if (w && w.days[dayIdx]) return w.days[dayIdx];
+      const { year, monthIndex } = getSelectedYearMonth();
+      return new Date(year, monthIndex, 1);
+    }
+
+    function isSameCalendarDay(a, b) {
+      return a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate();
+    }
+
+    function isTodayInWeek(weekIdx) {
+      const today = new Date();
+      const weeks = getCalendarWeeksForMonth();
+      const w = weeks[weekIdx];
+      if (!w) return false;
+      return w.days.some(d => isSameCalendarDay(d, today));
+    }
+
+    function formatThaiShortDate(d) {
+      return `${THAI_DAYS_SHORT[d.getDay()]} ${d.getDate()} ${THAI_MONTHS_SHORT[d.getMonth()]} ${d.getFullYear() + 543}`;
+    }
+
+    function getDailyWeekDateRangeText(weekIdx) {
+      const weeks = getDailyCalendarWeeksForMonth();
+      const w = weeks[weekIdx];
+      return w ? `${w.rangeText} • ${w.daysCount} วัน` : '';
+    }
+
+    function getWeekDateRangeText(weekIdx) {
+      const weeks = getCalendarWeeksForMonth();
+      const w = weeks[weekIdx];
+      return w ? `รับเงินวันที่ ${w.payDay} • ${w.rangeText}` : '';
+    }
+
+    function renderCalendarHeader() {
+      const now = new Date();
+      const todayEl = document.getElementById('todayCalendarBadge');
+      if (todayEl) {
+        todayEl.textContent = `📅 วัน${THAI_DAYS_FULL[now.getDay()]}ที่ ${now.getDate()} ${THAI_MONTHS_FULL[now.getMonth()]} ${now.getFullYear() + 543}`;
+      }
+
+      const monthSel = document.getElementById('calendarMonthSelect');
+      const yearSel = document.getElementById('calendarYearSelect');
+      const { year, monthIndex } = getSelectedYearMonth();
+
+      if (monthSel && monthSel.options.length === 0) {
+        THAI_MONTHS_FULL.forEach((mName, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx + 1).padStart(2, '0');
+          opt.textContent = mName;
+          opt.className = 'bg-[#1c1c1e] text-white';
+          monthSel.appendChild(opt);
+        });
+      }
+      if (yearSel && yearSel.options.length === 0) {
+        const curY = now.getFullYear();
+        for (let y = curY - 2; y <= curY + 5; y++) {
+          const opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = `พ.ศ. ${y + 543}`;
+          opt.className = 'bg-[#1c1c1e] text-white';
+          yearSel.appendChild(opt);
+        }
+      }
+
+      if (monthSel) monthSel.value = String(monthIndex + 1).padStart(2, '0');
+      if (yearSel) yearSel.value = String(year);
+    }
+
+    function onCalendarMonthYearChange() {
+      const m = document.getElementById('calendarMonthSelect').value;
+      const y = document.getElementById('calendarYearSelect').value;
+      state.selectedMonth = `${y}-${m}`;
+      syncWeeksCountFromCalendar();
+      saveState();
+      renderAll();
+      if (sheetConfig.webAppUrl) {
+        syncFromGoogleSheet(true);
+      }
+    }
+
+    function jumpToCurrentMonth() {
+      state.selectedMonth = getCurrentYearMonthKey();
+      const weeks = syncWeeksCountFromCalendar();
+      const today = new Date();
+      const foundIdx = weeks.findIndex(w => w.days.some(d => isSameCalendarDay(d, today)));
+      state.activeDailyWeek = foundIdx >= 0 ? foundIdx : 0;
+      saveState();
+      renderAll();
+      if (sheetConfig.webAppUrl) {
+        syncFromGoogleSheet(true);
+      }
+    }
+
+    function getBaseItemMonthly(item) {
+      return item.freq === 'weekly' ? item.amount * state.weeksCount : item.amount;
+    }
+
+    function getBaseItemWeekly(item) {
+      return item.freq === 'weekly' ? item.amount : item.amount / state.weeksCount;
+    }
+
+    /**
+     * คำนวณการจัดสรรงบสำหรับรายรับ 1 อาทิตย์ใดๆ
+     * ล็อกเงินออมตาม savingsTargetPct (ค่าเริ่มต้น 10%) ก่อน แล้วแบ่งงบที่เหลือ 90% ตามโหมดที่เลือก
+     */
+    function calculatePlanForWeeklyIncome(weeklyIncome) {
+      const income = Math.max(0, Number(weeklyIncome) || 0);
+      const pct = Math.min(80, Math.max(0, Number(state.savingsTargetPct) || 0));
+      const targetSavingsWeekly = income * (pct / 100);
+      const spendableWeekly = Math.max(0, income - targetSavingsWeekly);
+
+      let baseSinkingWeekly = 0;
+      let baseLivingWeekly = 0;
+      const baseCatWeekly = {};
+
+      state.categories.forEach(cat => {
+        const sum = cat.items.reduce((acc, item) => acc + getBaseItemWeekly(item), 0);
+        baseCatWeekly[cat.key] = sum;
+        if (cat.isSinkingFund) {
+          baseSinkingWeekly += sum;
+        } else {
+          baseLivingWeekly += sum;
+        }
+      });
+
+      const baseTotalWeekly = baseSinkingWeekly + baseLivingWeekly;
+      const allocatedItemsWeekly = {}; // itemId -> allocated weekly baht
+      const allocatedCatWeekly = {};   // catKey -> allocated weekly baht
+
+      let sinkingWeekly = 0;
+      let livingWeekly = 0;
+      let shortfallWeekly = 0;
+      let actualSavingsWeekly = targetSavingsWeekly;
+
+      if (state.allocationMode === 'fixed_bills') {
+        // โหมด 1: ล็อกบิลคงที่ให้ครบก่อน แล้วนำเงินที่เหลือหลังหักออม 10% มาแบ่งให้หมวดกินอยู่ตามสัดส่วน
+        sinkingWeekly = baseSinkingWeekly;
+        const remainingForLiving = spendableWeekly - sinkingWeekly;
+
+        if (remainingForLiving >= 0) {
+          livingWeekly = remainingForLiving;
+          shortfallWeekly = 0;
+        } else {
+          livingWeekly = 0;
+          shortfallWeekly = Math.abs(remainingForLiving);
+          actualSavingsWeekly = Math.max(0, income - sinkingWeekly);
+        }
+
+        state.categories.forEach(cat => {
+          let catSum = 0;
+          cat.items.forEach(item => {
+            const baseW = getBaseItemWeekly(item);
+            let allocW = 0;
+            if (cat.isSinkingFund) {
+              allocW = baseW;
+            } else {
+              allocW = baseLivingWeekly > 0 ? livingWeekly * (baseW / baseLivingWeekly) : 0;
+            }
+            allocatedItemsWeekly[item.id] = allocW;
+            catSum += allocW;
+          });
+          allocatedCatWeekly[cat.key] = catSum;
+        });
+      } else {
+        // โหมด 2: แบ่งสัดส่วน % ทั้งหมดลงในงบ 90% (การันตีเงินออม 10% เสมอ)
+        const scale = baseTotalWeekly > 0 ? spendableWeekly / baseTotalWeekly : 0;
+        sinkingWeekly = baseSinkingWeekly * scale;
+        livingWeekly = baseLivingWeekly * scale;
+        shortfallWeekly = 0;
+        actualSavingsWeekly = targetSavingsWeekly;
+
+        state.categories.forEach(cat => {
+          let catSum = 0;
+          cat.items.forEach(item => {
+            const allocW = getBaseItemWeekly(item) * scale;
+            allocatedItemsWeekly[item.id] = allocW;
+            catSum += allocW;
+          });
+          allocatedCatWeekly[cat.key] = catSum;
+        });
+      }
+
+      const totalExpenseWeekly = sinkingWeekly + livingWeekly;
+      const roundedSinkingWeekly = Math.ceil(sinkingWeekly / 10) * 10;
+
+      return {
+        weeklyIncome: income,
+        monthlyIncome: income * state.weeksCount,
+        targetSavingsPct: pct,
+        targetSavingsWeekly,
+        actualSavingsWeekly,
+        actualSavingsMonthly: actualSavingsWeekly * state.weeksCount,
+        sinkingWeekly,
+        sinkingMonthly: sinkingWeekly * state.weeksCount,
+        baseSinkingMonthly: baseSinkingWeekly * state.weeksCount,
+        roundedSinkingWeekly,
+        livingWeekly,
+        livingMonthly: livingWeekly * state.weeksCount,
+        dailyLiving: livingWeekly / 7,
+        totalExpenseWeekly,
+        totalExpenseMonthly: totalExpenseWeekly * state.weeksCount,
+        shortfallWeekly,
+        allocatedCatWeekly,
+        allocatedItemsWeekly,
+        baseLivingWeekly,
+        baseTotalWeekly
+      };
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      saveState();
+      renderAll();
+    }
+
+    function setAllocationMode(mode) {
+      state.allocationMode = mode;
+      saveState();
+      renderAll();
+    }
+
+    function setWeeksCount(count) {
+      state.weeksCount = count;
+      saveState();
+      renderAll();
+    }
+
+    function setWeeklyIncome(amount) {
+      state.weeklyIncome = Math.max(0, Number(amount) || 0);
+      saveState();
+      renderAll();
+    }
+
+    function setSavingsPct(pct) {
+      state.savingsTargetPct = Math.min(80, Math.max(0, Number(pct) || 0));
+      saveState();
+      renderAll();
+    }
+
+    function toggleCategory(catKey) {
+      const cat = state.categories.find(c => c.key === catKey);
+      if (cat) {
+        cat.open = !cat.open;
+        saveState();
+        renderCategories();
+      }
+    }
+
+    function updateItemAmount(catKey, itemId, newVal) {
+      const cat = state.categories.find(c => c.key === catKey);
+      if (!cat) return;
+      const item = cat.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      item.amount = Math.max(0, parseFloat(newVal) || 0);
+      saveState();
+
+      // อัปเดตตัวเลขทั้งหมดแบบเรียลไทม์โดยไม่ทำให้สไลเดอร์หลุดโฟกัส
+      updateSummaryAndBar();
+      updateCategoryNumbersOnly();
+      renderWeeklyTracker();
+      updateDailyFoodNumbersOnly();
+    }
+
+    function updateCategoryNumbersOnly() {
+      const plan = calculatePlanForWeeklyIncome(state.weeklyIncome);
+      const mult = state.viewMode === 'weekly' ? 1 : state.weeksCount;
+      const unitLabel = state.viewMode === 'weekly' ? '/ อาทิตย์' : '/ เดือน';
+
+      state.categories.forEach(cat => {
+        const catAllocW = plan.allocatedCatWeekly[cat.key] || 0;
+        const catDisplay = catAllocW * mult;
+        const catPct = plan.weeklyIncome > 0 ? Math.round((catAllocW / plan.weeklyIncome) * 100) : 0;
+
+        const subEl = document.getElementById(`cat-subtotal-${cat.key}`);
+        const pctEl = document.getElementById(`cat-pct-${cat.key}`);
+        if (subEl) subEl.textContent = formatBaht(catDisplay, state.viewMode === 'weekly');
+        if (pctEl) pctEl.textContent = `${catPct}%`;
+
+        cat.items.forEach(item => {
+          const allocW = plan.allocatedItemsWeekly[item.id] || 0;
+          const allocDisplay = allocW * mult;
+          const isAutoScaled = state.allocationMode === 'proportional' || !cat.isSinkingFund;
+
+          const itemSubEl = document.getElementById(`item-sub-${cat.key}-${item.id}`);
+          if (itemSubEl) {
+            if (isAutoScaled) {
+              const weightPct = !cat.isSinkingFund && state.allocationMode === 'fixed_bills'
+                ? (plan.baseLivingWeekly > 0 ? Math.round((getBaseItemWeekly(item) / plan.baseLivingWeekly) * 100) : 0)
+                : (plan.baseTotalWeekly > 0 ? Math.round((getBaseItemWeekly(item) / plan.baseTotalWeekly) * 100) : 0);
+              itemSubEl.innerHTML = `<span class="text-emerald-400 font-medium">จัดสรรจริง ${formatBaht(allocDisplay, true)} ${unitLabel}</span> <span class="text-zinc-500">(${weightPct}% ของสัดส่วน)</span>`;
+            } else {
+              itemSubEl.textContent = item.freq === 'monthly'
+                ? `หัก ${formatBaht(allocW, true)} / อาทิตย์`
+                : `รวม ${formatBaht(allocW * state.weeksCount, false)} / เดือน`;
+            }
+          }
+        });
+      });
+    }
+
+    function toggleItemFreq(catKey, itemId) {
+      const cat = state.categories.find(c => c.key === catKey);
+      if (!cat) return;
+      const item = cat.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (item.freq === 'monthly') {
+        item.freq = 'weekly';
+        item.amount = Math.round(item.amount / state.weeksCount);
+        item.max = Math.max(500, Math.round(item.max / state.weeksCount));
+      } else {
+        item.freq = 'monthly';
+        item.amount = Math.round(item.amount * state.weeksCount);
+        item.max = Math.max(2000, Math.round(item.max * state.weeksCount));
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function deleteItem(catKey, itemId) {
+      const cat = state.categories.find(c => c.key === catKey);
+      if (!cat) return;
+      cat.items = cat.items.filter(i => i.id !== itemId);
+      saveState();
+      renderAll();
+    }
+
+    function openAddModal(catKey) {
+      const cat = state.categories.find(c => c.key === catKey);
+      if (!cat) return;
+      activeAddCategoryKey = catKey;
+      document.getElementById('addItemCategoryLabel').textContent = `หมวดหมู่: ${cat.label}`;
+      document.getElementById('newItemName').value = '';
+      document.getElementById('newItemAmount').value = '';
+      document.getElementById('newItemFreq').value = cat.isSinkingFund ? 'monthly' : 'weekly';
+      const modal = document.getElementById('addItemModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('newItemName').focus();
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('addItemModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeAddCategoryKey = null;
+    }
+
+    function confirmAddItem() {
+      if (!activeAddCategoryKey) return;
+      const name = document.getElementById('newItemName').value.trim();
+      const amount = parseFloat(document.getElementById('newItemAmount').value) || 0;
+      const freq = document.getElementById('newItemFreq').value;
+
+      if (!name) {
+        document.getElementById('newItemName').focus();
+        return;
+      }
+
+      const cat = state.categories.find(c => c.key === activeAddCategoryKey);
+      if (!cat) return;
+
+      cat.items.push({
+        id: 'custom_' + Date.now(),
+        name,
+        amount: Math.max(0, amount),
+        freq,
+        min: 0,
+        max: Math.max(1500, amount * 2),
+        step: freq === 'weekly' ? 10 : 25
+      });
+
+      cat.open = true;
+      saveState();
+      closeAddModal();
+      renderAll();
+    }
+
+    function getEffectiveWeekIncome(index) {
+      const custom = state.weekIncomes[index];
+      return custom !== null && custom !== undefined && !isNaN(custom) ? custom : state.weeklyIncome;
+    }
+
+    function isWeekLocked(index) {
+      return Boolean(state.savedWeeks && state.savedWeeks[index]) && editingWeekIdx !== index;
+    }
+
+    function toggleWeekCheck(index) {
+      if (isWeekLocked(index)) return;
+      state.checkedWeeks[index] = !state.checkedWeeks[index];
+      // ซิงก์สัปดาห์ที่ติ๊กให้ข้อมูลทุกส่วน (รวมค่ากินรายวัน) แสดงของสัปดาห์นี้ทันที
+      state.activeDailyWeek = index;
+      saveState();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+    }
+
+    function updateWeekIncome(index, rawVal) {
+      if (isWeekLocked(index)) return;
+      if (rawVal === '' || rawVal === null) {
+        state.weekIncomes[index] = null;
+      } else {
+        state.weekIncomes[index] = Math.max(0, parseFloat(rawVal) || 0);
+      }
+      state.activeDailyWeek = index;
+      saveState();
+      updateSingleWeekCardNumbers(index);
+      updateTrackerSummary();
+      updateDailyFoodNumbersOnly();
+    }
+
+    function setWeekIncomePreset(index, amount) {
+      if (isWeekLocked(index)) return;
+      state.weekIncomes[index] = amount;
+      state.activeDailyWeek = index;
+      saveState();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+    }
+
+    function startEditWeek(index) {
+      editingWeekIdx = index;
+      state.activeDailyWeek = index;
+      saveState();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+      showToast(`เปิดโหมดแก้ไขสัปดาห์ที่ ${index + 1} แล้ว (แก้เสร็จแล้วกด "บันทึกเฉพาะที่แก้ไข")`, 'success');
+    }
+
+    function cancelEditWeek(index) {
+      const saved = state.savedWeeks && state.savedWeeks[index];
+      if (saved) {
+        state.weekIncomes[index] = saved.rawWeekIncome !== undefined ? saved.rawWeekIncome : saved.income;
+        state.checkedWeeks[index] = Boolean(saved.checked);
+      }
+      editingWeekIdx = null;
+      saveState();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+      showToast(`ยกเลิกการแก้ไขสัปดาห์ที่ ${index + 1} และคืนค่าเดิมแล้ว`, 'success');
+    }
+
+    function openResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resetChecksOnly() {
+      state.checkedWeeks = Array(MAX_CAL_WEEKS).fill(false);
+      state.weekIncomes = Array(MAX_CAL_WEEKS).fill(null);
+      state.savedWeeks = Array(MAX_CAL_WEEKS).fill(null);
+      state.savedDailyFood = createEmptySavedDailyFood();
+      state.dailyExpenses = createEmptyDailyExpenses();
+      state.extraIncomes = [];
+      state.activeDailyWeek = 0;
+      editingWeekIdx = null;
+      saveState();
+      closeResetModal();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+      renderExtraIncomeSection();
+    }
+
+    function resetAllDefaults() {
+      state = structuredClone(DEFAULT_STATE);
+      editingWeekIdx = null;
+      saveState();
+      closeResetModal();
+      renderAll();
+    }
+
+    function updateSummaryAndBar() {
+      const plan = calculatePlanForWeeklyIncome(state.weeklyIncome);
+
+      // View mode buttons
+      const wBtn = document.getElementById('viewWeeklyBtn');
+      const mBtn = document.getElementById('viewMonthlyBtn');
+      if (state.viewMode === 'weekly') {
+        wBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all bg-blue-600 text-white shadow';
+        mBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all text-zinc-400 hover:text-white';
+      } else {
+        mBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all bg-blue-600 text-white shadow';
+        wBtn.className = 'px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all text-zinc-400 hover:text-white';
+      }
+
+      // Allocation mode buttons
+      const mFixed = document.getElementById('modeFixedBtn');
+      const mProp = document.getElementById('modePropBtn');
+      const modeDesc = document.getElementById('allocationModeDesc');
+      if (state.allocationMode === 'fixed_bills') {
+        mFixed.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-blue-600 text-white shadow';
+        mProp.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-zinc-400 hover:text-white';
+        modeDesc.textContent = `หักเก็บออม ${plan.targetSavingsPct}% ก่อน → หักบิลคงที่ให้ครบ → นำงบที่เหลือแบ่งให้ค่ากินอยู่ประจำวันอัตโนมัติ`;
+      } else {
+        mProp.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-teal-600 text-white shadow';
+        mFixed.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-zinc-400 hover:text-white';
+        modeDesc.textContent = `หักเก็บออม ${plan.targetSavingsPct}% ก่อน → นำงบที่เหลือ ${100 - plan.targetSavingsPct}% แบ่งให้ทุกหมวดตามสัดส่วน % อัตโนมัติ`;
+      }
+
+      // Fixed 4 pay cycles (1, 7, 14, 21) with real days-in-month display
+      const calWeeks = syncWeeksCountFromCalendar();
+      const { year, monthIndex } = getSelectedYearMonth();
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const calCountEl = document.getElementById('calendarWeeksCountDisplay');
+      const calDaysEl = document.getElementById('calendarDaysInMonthDisplay');
+      if (calCountEl) calCountEl.textContent = `${calWeeks.length} งวด / เดือน`;
+      if (calDaysEl) calDaysEl.textContent = `วันที่ 1, 7, 14, 21 • ${THAI_MONTHS_SHORT[monthIndex]} ${year + 543} (${daysInMonth} วัน)`;
+
+      // Preset income buttons styling
+      document.querySelectorAll('.preset-income-btn').forEach(btn => {
+        const amt = Number(btn.dataset.amount);
+        if (state.weeklyIncome === amt) {
+          btn.className = 'preset-income-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-300 transition-all';
+        } else {
+          btn.className = 'preset-income-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-borderSubtle bg-[#141416] text-zinc-400 hover:text-white hover:border-zinc-500 transition-all';
+        }
+      });
+
+      // Preset savings buttons styling
+      document.querySelectorAll('.preset-save-btn').forEach(btn => {
+        const pct = Number(btn.dataset.pct);
+        if (state.savingsTargetPct === pct) {
+          btn.className = 'preset-save-btn flex-1 py-1 rounded-lg text-xs font-semibold border border-teal-500 bg-teal-500/20 text-teal-300 transition-all';
+        } else {
+          btn.className = 'preset-save-btn flex-1 py-1 rounded-lg text-xs font-medium border border-borderSubtle bg-[#141416] text-zinc-400 hover:text-white hover:border-zinc-500 transition-all';
+        }
+      });
+
+      // Inputs
+      const incomeInput = document.getElementById('weeklyIncomeInput');
+      if (document.activeElement !== incomeInput) {
+        incomeInput.value = state.weeklyIncome;
+      }
+      const savingsInput = document.getElementById('savingsPctInput');
+      if (document.activeElement !== savingsInput) {
+        savingsInput.value = state.savingsTargetPct;
+      }
+
+      document.getElementById('monthlyIncomeDisplay').textContent = `${formatBaht(plan.monthlyIncome)} / เดือน (${state.weeksCount} อาทิตย์)`;
+
+      // KPIs
+      document.getElementById('kpiSavingsLabel').textContent = `หักเก็บออมทันที (${plan.targetSavingsPct}%) / อาทิตย์`;
+      document.getElementById('kpiWeeklySavings').textContent = formatBaht(plan.actualSavingsWeekly, true);
+      document.getElementById('kpiMonthlySavingsSub').textContent = `(รวม ${formatBaht(plan.actualSavingsMonthly)} / เดือน)`;
+
+      document.getElementById('kpiWeeklyDeduction').textContent = formatBaht(plan.sinkingWeekly, true);
+      document.getElementById('kpiWeeklyRounded').textContent = `(แนะนำปัดขึ้นเป็น ${formatBaht(plan.roundedSinkingWeekly)})`;
+
+      const livingEl = document.getElementById('kpiWeeklyLiving');
+      livingEl.textContent = formatBaht(plan.livingWeekly, true);
+      livingEl.className = `font-display text-2xl sm:text-3xl font-bold tabular-nums ${
+        plan.livingWeekly > 0 ? 'text-emerald-400' : 'text-red-400'
+      }`;
+      document.getElementById('kpiDailyLivingSub').textContent = `(เฉลี่ย ~${formatBaht(plan.dailyLiving, true)} / วัน)`;
+
+      // Shortfall Alert
+      const alertBox = document.getElementById('shortfallAlert');
+      if (plan.shortfallWeekly > 0) {
+        alertBox.classList.remove('hidden');
+        document.getElementById('shortfallText').textContent =
+          `รายรับ ${formatBaht(plan.weeklyIncome)}/อาทิตย์ ไม่พอหักบิลคงที่ (${formatBaht(plan.sinkingWeekly, true)}) + เก็บออม ${plan.targetSavingsPct}% (ขาดอีก ${formatBaht(plan.shortfallWeekly, true)})`;
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
+      // Stacked Proportional Bar
+      const base = Math.max(plan.weeklyIncome, plan.totalExpenseWeekly + plan.actualSavingsWeekly, 1);
+      const billsVal = plan.allocatedCatWeekly['bills'] || 0;
+      const personalVal = plan.allocatedCatWeekly['personal'] || 0;
+      const livingVal = plan.allocatedCatWeekly['living'] || 0;
+      const savingsVal = Math.max(0, plan.actualSavingsWeekly);
+
+      const pBills = (billsVal / base) * 100;
+      const pPersonal = (personalVal / base) * 100;
+      const pLiving = (livingVal / base) * 100;
+      const pSavings = (savingsVal / base) * 100;
+
+      document.getElementById('barBills').style.width = `${pBills}%`;
+      document.getElementById('barPersonal').style.width = `${pPersonal}%`;
+      document.getElementById('barLiving').style.width = `${pLiving}%`;
+      document.getElementById('barSavings').style.width = `${pSavings}%`;
+
+      document.getElementById('pctBillsLegend').textContent = `${Math.round(pBills)}%`;
+      document.getElementById('pctPersonalLegend').textContent = `${Math.round(pPersonal)}%`;
+      document.getElementById('pctLivingLegend').textContent = `${Math.round(pLiving)}%`;
+      document.getElementById('pctSavingsLegend').textContent = `${Math.round(pSavings)}%`;
+
+      document.getElementById('barLegendSummary').textContent = state.viewMode === 'weekly'
+        ? `รายรับ ${formatBaht(plan.weeklyIncome)} / อาทิตย์`
+        : `รายรับ ${formatBaht(plan.monthlyIncome)} / เดือน`;
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('categoriesContainer');
+      const plan = calculatePlanForWeeklyIncome(state.weeklyIncome);
+      const mult = state.viewMode === 'weekly' ? 1 : state.weeksCount;
+      const unitLabel = state.viewMode === 'weekly' ? '/ อาทิตย์' : '/ เดือน';
+
+      container.innerHTML = '';
+
+      state.categories.forEach(cat => {
+        const catAllocW = plan.allocatedCatWeekly[cat.key] || 0;
+        const displayTotal = catAllocW * mult;
+        const catPct = plan.weeklyIncome > 0 ? Math.round((catAllocW / plan.weeklyIncome) * 100) : 0;
+        const isAutoCat = state.allocationMode === 'proportional' || !cat.isSinkingFund;
+
+        const card = document.createElement('div');
+        card.className = 'bg-[#161618] border border-borderSubtle rounded-2xl overflow-hidden';
+
+        const headerBtn = document.createElement('button');
+        headerBtn.type = 'button';
+        headerBtn.onclick = () => toggleCategory(cat.key);
+        headerBtn.className = 'w-full flex items-center justify-between px-4 sm:px-5 py-3.5 hover:bg-cardHover transition-colors text-left';
+        headerBtn.innerHTML = `
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="w-3 h-3 rounded-full ${cat.dotClass} shrink-0"></span>
+            <span class="font-medium text-sm sm:text-base text-white">${cat.label}</span>
+            ${isAutoCat
+              ? '<span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">ปรับตามงบอัตโนมัติ</span>'
+              : '<span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">หักเฉลี่ยจ่ายบิลคงที่</span>'
+            }
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span id="cat-pct-${cat.key}" class="text-xs text-zinc-400 tabular-nums">${catPct}%</span>
+            <span id="cat-subtotal-${cat.key}" class="font-display font-semibold text-sm sm:text-base text-white tabular-nums">${formatBaht(displayTotal, state.viewMode === 'weekly')}</span>
+            <svg class="w-4 h-4 text-zinc-400 transition-transform duration-200 ${cat.open ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+        `;
+        card.appendChild(headerBtn);
+
+        const bodyWrap = document.createElement('div');
+        bodyWrap.className = `category-content border-t border-borderSubtle/70 ${cat.open ? 'block' : 'hidden'}`;
+
+        const itemsGrid = document.createElement('div');
+        itemsGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 p-4 sm:p-5';
+
+        cat.items.forEach(item => {
+          const itemBox = document.createElement('div');
+          itemBox.className = 'space-y-2';
+
+          const allocW = plan.allocatedItemsWeekly[item.id] || 0;
+          const allocDisplay = allocW * mult;
+
+          let subHtml = '';
+          if (isAutoCat) {
+            const weightPct = !cat.isSinkingFund && state.allocationMode === 'fixed_bills'
+              ? (plan.baseLivingWeekly > 0 ? Math.round((getBaseItemWeekly(item) / plan.baseLivingWeekly) * 100) : 0)
+              : (plan.baseTotalWeekly > 0 ? Math.round((getBaseItemWeekly(item) / plan.baseTotalWeekly) * 100) : 0);
+            subHtml = `<span class="text-emerald-400 font-medium">จัดสรรจริง ${formatBaht(allocDisplay, true)} ${unitLabel}</span> <span class="text-zinc-500">(${weightPct}% ของสัดส่วน)</span>`;
+          } else {
+            subHtml = item.freq === 'monthly'
+              ? `หัก ${formatBaht(allocW, true)} / อาทิตย์`
+              : `รวม ${formatBaht(allocW * state.weeksCount, false)} / เดือน`;
+          }
+
+          itemBox.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm text-zinc-200 font-medium truncate">${item.name}</div>
+                <div id="item-sub-${cat.key}-${item.id}" class="text-[11px] text-zinc-500 tabular-nums">${subHtml}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  onclick="toggleItemFreq('${cat.key}', '${item.id}')"
+                  title="คลิกเพื่อสลับ รายเดือน / รายอาทิตย์"
+                  class="text-[10px] px-2 py-1 rounded-lg border transition-colors ${
+                    item.freq === 'monthly'
+                      ? 'border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20'
+                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  }"
+                >
+                  ${item.freq === 'monthly' ? 'ฐานรายเดือน' : 'ฐานรายอาทิตย์'}
+                </button>
+                <button
+                  onclick="deleteItem('${cat.key}', '${item.id}')"
+                  title="ลบรายการ"
+                  class="text-zinc-500 hover:text-red-400 p-1 rounded-lg hover:bg-red-500/10 transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <input
+                type="range"
+                class="${cat.sliderClass} flex-1"
+                min="${item.min}"
+                max="${Math.max(item.max, item.amount)}"
+                step="${item.step}"
+                value="${item.amount}"
+                oninput="this.nextElementSibling.querySelector('input').value = this.value; updateItemAmount('${cat.key}', '${item.id}', this.value)"
+              />
+              <div class="flex items-center bg-[#101012] border border-borderSubtle focus-within:border-zinc-500 rounded-xl px-2.5 py-1.5 w-28 shrink-0" title="${isAutoCat ? 'ค่าฐานสำหรับคำนวณสัดส่วน' : 'ยอดจ่ายจริง'}">
+                <span class="text-zinc-500 text-xs mr-1.5">฿</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="${item.step}"
+                  value="${item.amount}"
+                  class="w-full bg-transparent text-right text-sm font-medium text-white focus:outline-none tabular-nums"
+                  oninput="this.parentElement.previousElementSibling.value = this.value; updateItemAmount('${cat.key}', '${item.id}', this.value)"
+                />
+              </div>
+            </div>
+          `;
+
+          itemsGrid.appendChild(itemBox);
+        });
+
+        bodyWrap.appendChild(itemsGrid);
+
+        const addBar = document.createElement('div');
+        addBar.className = 'px-4 sm:px-5 pb-3.5 flex justify-end';
+        addBar.innerHTML = `
+          <button
+            onclick="openAddModal('${cat.key}')"
+            class="text-xs font-medium text-zinc-400 hover:text-white bg-[#202024] hover:bg-[#2a2a30] border border-borderSubtle px-3 py-1.5 rounded-xl transition-colors"
+          >
+            + เพิ่มรายการ
+          </button>
+        `;
+        bodyWrap.appendChild(addBar);
+
+        card.appendChild(bodyWrap);
+        container.appendChild(card);
+      });
+    }
+
+    function updateSingleWeekCardNumbers(i) {
+      const wIncome = getEffectiveWeekIncome(i);
+      const wPlan = calculatePlanForWeeklyIncome(wIncome);
+      const calWeek = getCalendarWeeksForMonth()[i];
+      const realDays = calWeek ? calWeek.daysCount : 7;
+      const realDailyLiving = wPlan.livingWeekly / realDays;
+
+      const saveEl = document.getElementById(`week-save-${i}`);
+      const billEl = document.getElementById(`week-bill-${i}`);
+      const livingEl = document.getElementById(`week-living-${i}`);
+      const dailyEl = document.getElementById(`week-daily-${i}`);
+
+      if (saveEl) saveEl.textContent = `+${formatBaht(wPlan.actualSavingsWeekly, true)}`;
+      if (billEl) billEl.textContent = `-${formatBaht(wPlan.sinkingWeekly, true)}`;
+      if (livingEl) {
+        livingEl.textContent = formatBaht(wPlan.livingWeekly, true);
+        livingEl.className = `font-semibold tabular-nums ${wPlan.livingWeekly > 0 ? 'text-emerald-400' : 'text-red-400'}`;
+      }
+      if (dailyEl) {
+        dailyEl.textContent = wPlan.shortfallWeekly > 0
+          ? `(ขาดบิล ${formatBaht(wPlan.shortfallWeekly, true)})`
+          : `(~${formatBaht(realDailyLiving, true)} / วัน)`;
+      }
+    }
+
+    function updateTrackerSummary() {
+      let checkedCount = 0;
+      let accumulatedBills = 0;
+      let accumulatedSavings = 0;
+      let projectedMonthlySavings = 0;
+      let targetBillsMonthly = 0;
+
+      for (let i = 0; i < state.weeksCount; i++) {
+        const wIncome = getEffectiveWeekIncome(i);
+        const wPlan = calculatePlanForWeeklyIncome(wIncome);
+        const calWeek = getCalendarWeeksForMonth()[i];
+        const realDays = calWeek ? calWeek.daysCount : 7;
+        const realDailyLiving = wPlan.livingWeekly / realDays;
+        projectedMonthlySavings += wPlan.actualSavingsWeekly;
+        targetBillsMonthly = wPlan.baseSinkingMonthly;
+
+        if (state.checkedWeeks[i]) {
+          checkedCount++;
+          accumulatedBills += wPlan.sinkingWeekly;
+          accumulatedSavings += wPlan.actualSavingsWeekly;
+        }
+      }
+
+      const extraTotals = getExtraIncomeTotals();
+      accumulatedBills += extraTotals.bills;
+      accumulatedSavings += extraTotals.savings;
+      projectedMonthlySavings += extraTotals.savings;
+
+      const pct = targetBillsMonthly > 0
+        ? Math.min(100, (accumulatedBills / targetBillsMonthly) * 100)
+        : (checkedCount === state.weeksCount ? 100 : 0);
+
+      document.getElementById('accumulatedAmount').textContent = formatBaht(accumulatedBills, true);
+      document.getElementById('targetBillAmount').textContent = `/ ${formatBaht(targetBillsMonthly)}`;
+      document.getElementById('trackerProgressBar').style.width = `${pct}%`;
+
+      document.getElementById('accumulatedSavingsAmount').textContent = formatBaht(accumulatedSavings, true);
+      document.getElementById('projectedMonthlySavingsText').textContent = `เป้ารวมทั้งเดือน (${state.weeksCount} อาทิตย์): ${formatBaht(projectedMonthlySavings, true)}`;
+
+      const badge = document.getElementById('trackerStatusBadge');
+      if (checkedCount >= state.weeksCount && accumulatedBills >= targetBillsMonthly - 1) {
+        badge.textContent = 'ครบ 100% พร้อมจ่ายบิลสิ้นเดือนแล้ว! 🎉';
+        badge.className = 'text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 self-start sm:self-center';
+      } else {
+        badge.textContent = `หักเก็บแล้ว ${checkedCount}/${state.weeksCount} สัปดาห์ (${Math.round(pct)}%)`;
+        badge.className = 'text-xs font-medium px-3 py-1.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 self-start sm:self-center';
+      }
+    }
+
+    function renderWeeklyTracker() {
+      const grid = document.getElementById('weeklyTrackerGrid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < state.weeksCount; i++) {
+        const isChecked = !!state.checkedWeeks[i];
+        const saved = state.savedWeeks && state.savedWeeks[i];
+        const isSaved = Boolean(saved);
+        const isEditing = editingWeekIdx === i;
+        const isLocked = isSaved && !isEditing;
+        const isActive = i === state.activeDailyWeek;
+        const wIncome = getEffectiveWeekIncome(i);
+        const wPlan = calculatePlanForWeeklyIncome(wIncome);
+        const calWeek = getCalendarWeeksForMonth()[i];
+        const realDays = calWeek ? calWeek.daysCount : 7;
+        const realDailyLiving = wPlan.livingWeekly / realDays;
+
+        const card = document.createElement('div');
+        card.className = `flex flex-col justify-between p-4 rounded-2xl border transition-all ${
+          isEditing
+            ? 'bg-amber-500/10 border-amber-500/50 ring-2 ring-amber-500/25'
+            : isSaved
+              ? 'bg-emerald-500/10 border-emerald-500/45'
+              : isActive
+                ? 'bg-[#181c1a] border-emerald-500/50 ring-2 ring-emerald-500/25'
+                : isChecked
+                  ? 'bg-emerald-500/10 border-emerald-500/35'
+                  : 'bg-[#161618] border-borderSubtle hover:border-zinc-600'
+        }`;
+
+        let statusLine = isChecked ? 'หักออม + เก็บเข้ากล่องบิลแล้ว ✓' : 'รอรับเงินและหักเก็บ';
+        let statusColor = isChecked ? 'text-emerald-300' : 'text-zinc-500';
+        if (isEditing) {
+          statusLine = 'กำลังแก้ไขข้อมูล (แก้เสร็จแล้วกดบันทึก)';
+          statusColor = 'text-amber-300';
+        } else if (isSaved) {
+          statusLine = `บันทึกลง Sheet แล้ว ✓ (${saved.savedAt || ''})`;
+          statusColor = 'text-emerald-300';
+        }
+
+        let footerButtonsHtml = '';
+        if (isEditing) {
+          footerButtonsHtml = `
+            <button
+              type="button"
+              onclick="cancelEditWeek(${i})"
+              class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#262629] hover:bg-[#323236] text-zinc-300 border border-borderSubtle transition-colors"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              id="week-save-btn-${i}"
+              onclick="saveWeekToSheetDirect(${i})"
+              class="text-[11px] font-semibold px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors"
+            >
+              บันทึกเฉพาะที่แก้ไข
+            </button>
+          `;
+        } else if (isSaved) {
+          footerButtonsHtml = `
+            <span class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 select-none">
+              บันทึกแล้ว ✓
+            </span>
+            <button
+              type="button"
+              onclick="startEditWeek(${i})"
+              class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#262629] hover:bg-amber-500/20 text-zinc-200 hover:text-amber-200 border border-borderSubtle hover:border-amber-500/40 transition-colors"
+            >
+              แก้ไขสัปดาห์ที่ ${i + 1}
+            </button>
+          `;
+        } else {
+          footerButtonsHtml = `
+            <button
+              type="button"
+              onclick="setActiveDailyWeek(${i})"
+              class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#202024] hover:bg-[#2a2a30] text-zinc-300 border border-borderSubtle transition-colors"
+            >
+              กรอกค่ากิน ส.${i + 1}
+            </button>
+            <button
+              type="button"
+              id="week-save-btn-${i}"
+              onclick="saveWeekToSheetDirect(${i})"
+              class="text-[11px] font-semibold px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+            >
+              บันทึกสัปดาห์ที่ ${i + 1} ลง Sheet
+            </button>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <label class="flex items-center gap-3 ${isLocked ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'} select-none">
+              <input
+                type="checkbox"
+                ${isChecked ? 'checked' : ''}
+                ${isLocked ? 'disabled' : ''}
+                onchange="toggleWeekCheck(${i})"
+                class="w-5 h-5 rounded-md accent-emerald-500 ${isLocked ? 'cursor-not-allowed' : 'cursor-pointer'} shrink-0"
+              />
+              <div>
+                <div class="font-display font-semibold text-sm sm:text-base text-white flex items-center gap-1.5 flex-wrap">
+                  <span>สัปดาห์ที่ ${i + 1}</span>
+                  <span class="text-[11px] font-normal text-zinc-400">(${getWeekDateRangeText(i)})</span>
+                  ${isTodayInWeek(i) ? '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-normal">สัปดาห์นี้</span>' : ''}
+                  ${isActive && !isSaved ? '<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-normal">กำลังกรอก</span>' : ''}
+                </div>
+                <div class="text-[11px] ${statusColor}">
+                  ${statusLine}
+                </div>
+              </div>
+            </label>
+
+            <!-- Editable Per-Week Income -->
+            <div class="flex items-center bg-[#101012] border border-borderSubtle ${isLocked ? 'opacity-60' : 'focus-within:border-blue-500'} rounded-xl px-2.5 py-1 w-28 shrink-0">
+              <span class="text-zinc-500 text-xs mr-1">฿</span>
+              <input
+                type="number"
+                min="0"
+                step="50"
+                value="${wIncome}"
+                ${isLocked ? 'disabled' : ''}
+                oninput="updateWeekIncome(${i}, this.value)"
+                class="w-full bg-transparent text-right text-sm font-semibold text-white focus:outline-none tabular-nums disabled:cursor-not-allowed"
+                title="แก้ไขรายรับเฉพาะสัปดาห์ที่ ${i + 1}"
+              />
+            </div>
+          </div>
+
+          <!-- Quick Fill Pills for this week -->
+          <div class="flex items-center gap-1 mb-3 ${isLocked ? 'opacity-50 pointer-events-none' : ''}">
+            <span class="text-[10px] text-zinc-500 mr-1">รายรับ:</span>
+            ${[1200, 1400, 1500, 2000].map(amt => `
+              <button
+                type="button"
+                ${isLocked ? 'disabled' : ''}
+                onclick="setWeekIncomePreset(${i}, ${amt})"
+                class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors ${
+                  wIncome === amt
+                    ? 'border-blue-500/60 bg-blue-500/20 text-blue-300'
+                    : 'border-borderSubtle bg-[#111113] text-zinc-400 hover:text-white'
+                }"
+              >${amt.toLocaleString()}</button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-1.5 text-xs bg-[#111113] rounded-xl p-3 border border-borderSubtle/60">
+            <div class="flex justify-between">
+              <span class="text-zinc-400">หักเก็บออม (${wPlan.targetSavingsPct}%):</span>
+              <span id="week-save-${i}" class="text-teal-400 font-semibold tabular-nums">+${formatBaht(wPlan.actualSavingsWeekly, true)}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-zinc-400">หักเข้ากล่องจ่ายบิล:</span>
+              <span id="week-bill-${i}" class="text-blue-400 font-semibold tabular-nums">-${formatBaht(wPlan.sinkingWeekly, true)}</span>
+            </div>
+            <div class="flex justify-between items-baseline pt-1.5 border-t border-borderSubtle/60">
+              <span class="text-zinc-400">งบกินอยู่ประจำวัน:</span>
+              <div class="text-right">
+                <span id="week-living-${i}" class="font-semibold tabular-nums ${wPlan.livingWeekly > 0 ? 'text-emerald-400' : 'text-red-400'}">
+                  ${formatBaht(wPlan.livingWeekly, true)}
+                </span>
+                <span id="week-daily-${i}" class="text-[10px] text-zinc-500 ml-1 tabular-nums">
+                  ${wPlan.shortfallWeekly > 0 ? `(ขาดบิล ${formatBaht(wPlan.shortfallWeekly, true)})` : `(~${formatBaht(realDailyLiving, true)} / วัน)`}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-2.5 flex items-center justify-end gap-1.5">
+            ${footerButtonsHtml}
+          </div>
+        `;
+
+        grid.appendChild(card);
+      }
+
+      updateTrackerSummary();
+    }
+
+    // =========================================================================
+    // Daily Food / Living Expense Tracker (หักลบรายวันจนครบอาทิตย์)
+    // =========================================================================
+    function setActiveDailyWeek(weekIdx) {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      state.activeDailyWeek = Math.max(0, Math.min(dailyWeeks.length - 1, weekIdx));
+      saveState();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+    }
+
+    function getDailyWeekStats(weekIdx) {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      const calWeek = dailyWeeks[weekIdx] || { daysCount: 7, days: [] };
+      const totalDays = calWeek.daysCount;
+      let weeklyBudget = 0;
+
+      if (weekIdx < state.weeksCount) {
+        const wIncome = getEffectiveWeekIncome(weekIdx);
+        const wPlan = calculatePlanForWeeklyIncome(wIncome);
+        weeklyBudget = wPlan.livingWeekly;
+        // งวดที่ 1–4: ถ้ารายรับพิเศษถูกจัดสรรเข้า "เพิ่มงบกินอยู่" ให้บวกเพิ่มเฉลี่ยเข้าได้ หรือบวกในงวดที่มีวันตรงกัน
+        const extraLivingForWeek = (state.extraIncomes || []).reduce((acc, ex) => {
+          if (ex.allocation !== 'living' || !ex.date) return acc;
+          const dObj = new Date(ex.date + 'T00:00:00');
+          if (calWeek.days && calWeek.days.some(cd => isSameCalendarDay(cd, dObj))) {
+            return acc + (Number(ex.amount) || 0);
+          }
+          return acc;
+        }, 0);
+        weeklyBudget += extraLivingForWeek;
+      } else {
+        // สัปดาห์ที่ 5 (วันที่ 29–31): ดึงยอดคงเหลือสะสมจากสัปดาห์ที่ 1–4 + รายรับพิเศษที่จัดสรรเข้าค่ากินช่วงวันที่ 29–31
+        let carryOver = 0;
+        for (let i = 0; i < state.weeksCount; i++) {
+          const prevSt = getDailyWeekStats(i);
+          carryOver += prevSt.remaining;
+        }
+        const extraLivingW5 = (state.extraIncomes || []).reduce((acc, ex) => {
+          if (ex.allocation !== 'living' || !ex.date) return acc;
+          const dObj = new Date(ex.date + 'T00:00:00');
+          if (calWeek.days && calWeek.days.some(cd => isSameCalendarDay(cd, dObj))) {
+            return acc + (Number(ex.amount) || 0);
+          }
+          return acc;
+        }, 0);
+        weeklyBudget = Math.max(0, carryOver) + extraLivingW5;
+      }
+
+      const rawDays = state.dailyExpenses[weekIdx] || Array.from({ length: MAX_DAYS_PER_WEEK }, () => ({ amount: null, note: '' }));
+      const days = rawDays.slice(0, totalDays);
+
+      let cumulative = 0;
+      let loggedDays = 0;
+      const dayDetails = days.map((d, idx) => {
+        const hasVal = d.amount !== null && d.amount !== '' && !isNaN(Number(d.amount));
+        const amt = hasVal ? Math.max(0, Number(d.amount)) : 0;
+        if (hasVal) loggedDays++;
+        cumulative += amt;
+        const remainingAfter = weeklyBudget - cumulative;
+        return {
+          dayNumber: idx + 1,
+          hasVal,
+          amount: amt,
+          note: d.note || '',
+          cumulativeSpent: cumulative,
+          remainingAfter
+        };
+      });
+
+      const remaining = weeklyBudget - cumulative;
+      const remainingDays = Math.max(0, totalDays - loggedDays);
+      const perDayLeft = remainingDays > 0 ? remaining / remainingDays : 0;
+      const usedPct = weeklyBudget > 0 ? (cumulative / weeklyBudget) * 100 : (cumulative > 0 ? 100 : 0);
+
+      return {
+        weekNumber: weekIdx + 1,
+        totalDays,
+        weeklyBudget,
+        spentTotal: cumulative,
+        remaining,
+        loggedDays,
+        remainingDays,
+        perDayLeft,
+        usedPct,
+        dayDetails
+      };
+    }
+
+    function updateDailyExpense(dayIdx, field, rawVal) {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      const wIdx = Math.min(state.activeDailyWeek, dailyWeeks.length - 1);
+      if (!state.dailyExpenses[wIdx] || state.dailyExpenses[wIdx].length < MAX_DAYS_PER_WEEK) {
+        const old = Array.isArray(state.dailyExpenses[wIdx]) ? state.dailyExpenses[wIdx] : [];
+        state.dailyExpenses[wIdx] = Array.from({ length: MAX_DAYS_PER_WEEK }, (_, idx) => old[idx] || { amount: null, note: '' });
+      }
+      if (field === 'amount') {
+        if (rawVal === '' || rawVal === null) {
+          state.dailyExpenses[wIdx][dayIdx].amount = null;
+        } else {
+          state.dailyExpenses[wIdx][dayIdx].amount = Math.max(0, parseFloat(rawVal) || 0);
+        }
+      } else if (field === 'note') {
+        state.dailyExpenses[wIdx][dayIdx].note = String(rawVal || '');
+      }
+      saveState();
+      updateDailyFoodNumbersOnly();
+    }
+
+    function clearActiveDailyWeek() {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      const wIdx = Math.min(state.activeDailyWeek, dailyWeeks.length - 1);
+      state.dailyExpenses[wIdx] = Array.from({ length: MAX_DAYS_PER_WEEK }, () => ({ amount: null, note: '' }));
+      saveState();
+      renderDailyFoodTracker();
+      showToast(`ล้างช่องกรอกค่ากินสัปดาห์ที่ ${wIdx + 1} แล้ว (กดบันทึกหากต้องการอัปเดตใน Sheet ด้วย)`, 'success');
+    }
+
+    function getDailyDaySyncState(wIdx, dayIdx, d) {
+      const savedWeekDaily = (state.savedDailyFood && state.savedDailyFood[wIdx]) || [];
+      const prev = savedWeekDaily[dayIdx];
+      const curHasData = d.hasVal || d.note.trim() !== '';
+      const prevHasData = Boolean(prev && (prev.hasVal || (prev.note && prev.note.trim() !== '')));
+
+      if (!curHasData && !prevHasData) return 'empty';
+      if (!curHasData && prevHasData) return 'deleted';
+      if (curHasData && !prevHasData) return 'new';
+
+      const changed =
+        Number(prev.amount) !== Number(d.amount.toFixed(2)) ||
+        (prev.note || '').trim() !== d.note.trim() ||
+        Number(prev.cumulativeSpent) !== Number(d.cumulativeSpent.toFixed(2)) ||
+        Number(prev.remainingAfter) !== Number(d.remainingAfter.toFixed(2));
+      return changed ? 'edited' : 'synced';
+    }
+
+    function getDailyFoodDiff(wIdx) {
+      const stats = getDailyWeekStats(wIdx);
+      const changedRows = [];
+      let newCount = 0;
+      let editedCount = 0;
+      let deletedCount = 0;
+      let syncedCount = 0;
+
+      stats.dayDetails.forEach((d, idx) => {
+        const st = getDailyDaySyncState(wIdx, idx, d);
+        if (st === 'synced') {
+          syncedCount++;
+        } else if (st === 'deleted') {
+          deletedCount++;
+          changedRows.push({
+            weekNumber: stats.weekNumber,
+            dayNumber: d.dayNumber,
+            deleted: true
+          });
+        } else if (st === 'new' || st === 'edited') {
+          if (st === 'new') newCount++;
+          else editedCount++;
+          changedRows.push({
+            weekNumber: stats.weekNumber,
+            dayNumber: d.dayNumber,
+            weeklyBudget: Number(stats.weeklyBudget.toFixed(2)),
+            amount: Number(d.amount.toFixed(2)),
+            cumulativeSpent: Number(d.cumulativeSpent.toFixed(2)),
+            remainingAfter: Number(d.remainingAfter.toFixed(2)),
+            note: d.note.trim()
+          });
+        }
+      });
+
+      return {
+        stats,
+        changedRows,
+        pendingCount: newCount + editedCount + deletedCount,
+        newCount,
+        editedCount,
+        deletedCount,
+        syncedCount
+      };
+    }
+
+    function renderDailyHeaderActions(wIdx) {
+      const actionsEl = document.getElementById('dailyHeaderActions');
+      if (!actionsEl) return;
+
+      const diff = getDailyFoodDiff(wIdx);
+      if (diff.pendingCount > 0) {
+        const label = diff.editedCount > 0 || diff.deletedCount > 0
+          ? `บันทึกค่ากินที่เพิ่ม/แก้ไข (${diff.pendingCount} วัน)`
+          : `บันทึกค่ากิน ส.${wIdx + 1} (${diff.pendingCount} วัน)`;
+        actionsEl.innerHTML = `
+          <button
+            id="saveDailyFoodSheetBtn"
+            type="button"
+            onclick="saveDailyFoodChangesToSheet(${wIdx})"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 transition-all"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span id="saveDailyFoodBtnText">${label}</span>
+          </button>
+          <button
+            type="button"
+            onclick="clearActiveDailyWeek()"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#27272b] hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-borderSubtle hover:border-red-500/40 transition-all"
+          >
+            ล้างสัปดาห์นี้
+          </button>
+        `;
+      } else if (diff.syncedCount > 0) {
+        actionsEl.innerHTML = `
+          <span class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 select-none">
+            ✓ บันทึกค่ากินล่าสุดแล้ว (${diff.syncedCount}/${diff.stats.totalDays} วัน)
+          </span>
+          <button
+            type="button"
+            onclick="clearActiveDailyWeek()"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#27272b] hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-borderSubtle hover:border-red-500/40 transition-all"
+          >
+            ล้างสัปดาห์นี้
+          </button>
+        `;
+      } else {
+        actionsEl.innerHTML = `
+          <span class="px-3.5 py-2 rounded-xl text-xs font-medium bg-[#1a1a1e] text-zinc-500 border border-borderSubtle select-none">
+            กรอกค่ากินด้านล่างเพื่อบันทึก
+          </span>
+        `;
+      }
+    }
+
+    function updateDailyFoodNumbersOnly() {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      const wIdx = Math.min(state.activeDailyWeek, dailyWeeks.length - 1);
+      const stats = getDailyWeekStats(wIdx);
+
+      const badge = document.getElementById('dailyTrackerWeekBadge');
+      if (badge) badge.textContent = `สัปดาห์ที่ ${stats.weekNumber} (${getDailyWeekDateRangeText(wIdx)})`;
+
+      document.getElementById('dailyWeeklyBudgetVal').textContent = formatBaht(stats.weeklyBudget, true);
+      document.getElementById('dailySpentTotalVal').textContent = formatBaht(stats.spentTotal, true);
+
+      const remEl = document.getElementById('dailyRemainingVal');
+      remEl.textContent = formatBaht(stats.remaining, true);
+      remEl.className = `font-display text-lg sm:text-xl font-bold tabular-nums mt-0.5 ${
+        stats.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'
+      }`;
+
+      const perDayLabel = document.getElementById('dailyPerDayLeftLabel');
+      const perDayVal = document.getElementById('dailyPerDayLeftVal');
+      if (stats.remainingDays > 0) {
+        perDayLabel.textContent = `เฉลี่ยใช้ได้ (${stats.remainingDays} วันที่เหลือ)`;
+        perDayVal.textContent = formatBaht(Math.max(0, stats.perDayLeft), true);
+        perDayVal.className = `font-display text-lg sm:text-xl font-bold tabular-nums mt-0.5 ${
+          stats.remaining >= 0 ? 'text-teal-400' : 'text-red-400'
+        }`;
+      } else {
+        perDayLabel.textContent = stats.remaining >= 0 ? `ครบ ${stats.totalDays} วัน (เหลือเก็บ)` : `ครบ ${stats.totalDays} วัน (เกินงบ)`;
+        perDayVal.textContent = formatBaht(stats.remaining, true);
+        perDayVal.className = `font-display text-lg sm:text-xl font-bold tabular-nums mt-0.5 ${
+          stats.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'
+        }`;
+      }
+
+      const bar = document.getElementById('dailyFoodProgressBar');
+      bar.style.width = `${Math.min(100, Math.max(0, stats.usedPct))}%`;
+      if (stats.remaining < 0) {
+        bar.className = 'h-full bg-red-500 rounded-full transition-all duration-300';
+      } else if (stats.usedPct > 75) {
+        bar.className = 'h-full bg-amber-400 rounded-full transition-all duration-300';
+      } else {
+        bar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+      }
+
+      document.getElementById('dailyLoggedDaysText').textContent = `บันทึกแล้ว ${stats.loggedDays}/${stats.totalDays} วัน`;
+      document.getElementById('dailyUsedPctText').textContent = `ใช้ไป ${Math.round(stats.usedPct)}%`;
+
+      stats.dayDetails.forEach((d, idx) => {
+        const remDayEl = document.getElementById(`daily-rem-${idx}`);
+        const syncEl = document.getElementById(`daily-sync-${idx}`);
+        const syncState = getDailyDaySyncState(wIdx, idx, d);
+
+        if (remDayEl) {
+          if (d.hasVal) {
+            remDayEl.textContent = d.remainingAfter >= 0
+              ? `คงเหลือ ${formatBaht(d.remainingAfter, true)}`
+              : `เกินงบ ${formatBaht(Math.abs(d.remainingAfter), true)}`;
+            remDayEl.className = `text-xs font-semibold tabular-nums ${
+              d.remainingAfter >= 0 ? 'text-emerald-400' : 'text-red-400'
+            }`;
+          } else {
+            remDayEl.textContent = 'รอกรอก';
+            remDayEl.className = 'text-xs text-zinc-500 tabular-nums';
+          }
+        }
+
+        if (syncEl) {
+          if (syncState === 'synced') {
+            syncEl.textContent = '✓ ส่งแล้ว';
+            syncEl.className = 'text-[10px] text-emerald-400';
+          } else if (syncState === 'edited') {
+            syncEl.textContent = 'แก้ไขแล้ว (รอบันทึก)';
+            syncEl.className = 'text-[10px] text-amber-300';
+          } else if (syncState === 'new') {
+            syncEl.textContent = 'รอบันทึกลง Sheet';
+            syncEl.className = 'text-[10px] text-blue-300';
+          } else if (syncState === 'deleted') {
+            syncEl.textContent = 'ลบออก (รอบันทึก)';
+            syncEl.className = 'text-[10px] text-red-400';
+          } else {
+            syncEl.textContent = '';
+            syncEl.className = 'text-[10px] text-zinc-500';
+          }
+        }
+      });
+
+      renderDailyHeaderActions(wIdx);
+    }
+
+    function renderDailyFoodTracker() {
+      const dailyWeeks = getDailyCalendarWeeksForMonth();
+      if (state.activeDailyWeek >= dailyWeeks.length) {
+        state.activeDailyWeek = 0;
+      }
+      const wIdx = state.activeDailyWeek;
+
+      // Render week tabs (4 สัปดาห์ หรือ 5 สัปดาห์ตามปฏิทินจริง)
+      const tabsEl = document.getElementById('dailyWeekTabs');
+      tabsEl.innerHTML = '';
+      for (let i = 0; i < dailyWeeks.length; i++) {
+        const st = getDailyWeekStats(i);
+        const isActive = i === wIdx;
+        const tabSaved = Boolean(state.savedWeeks && state.savedWeeks[i]);
+        const tabEditing = editingWeekIdx === i;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setActiveDailyWeek(i);
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 ${
+          isActive
+            ? tabEditing
+              ? 'border-amber-500 bg-amber-500/20 text-amber-200'
+              : 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+            : 'border-borderSubtle bg-[#141416] text-zinc-400 hover:text-zinc-200'
+        }`;
+        const statusIcon = tabEditing
+          ? '<span class="text-[10px] text-amber-300">✎</span>'
+          : tabSaved
+            ? '<span class="text-[10px] text-emerald-400">✓</span>'
+            : '';
+        btn.innerHTML = `
+          <span>สัปดาห์ที่ ${i + 1}</span>
+          <span class="text-[10px] ${isActive ? 'text-emerald-300' : 'text-zinc-500'}">(${st.loggedDays}/${st.totalDays})</span>
+          ${statusIcon}
+        `;
+        tabsEl.appendChild(btn);
+      }
+
+      // Render 7 day rows — เปิดให้กรอกและแก้ไขได้ครบทั้ง 7 วันตลอดเวลา พร้อมวันที่จริงตามปฏิทิน
+      const stats = getDailyWeekStats(wIdx);
+      const rowsEl = document.getElementById('dailyFoodRows');
+      const todayDate = new Date();
+      rowsEl.innerHTML = '';
+
+      stats.dayDetails.forEach((d, idx) => {
+        const calDate = getDateForWeekDay(wIdx, idx);
+        const isToday = isSameCalendarDay(calDate, todayDate);
+        const row = document.createElement('div');
+        row.className = `grid grid-cols-12 items-center gap-2 sm:gap-3 rounded-2xl px-3.5 py-2.5 border ${
+          isToday
+            ? 'bg-blue-500/10 border-blue-500/40'
+            : 'bg-[#161618] border-borderSubtle'
+        }`;
+        const valAttr = d.hasVal ? d.amount : '';
+        const escapedNote = d.note.replace(/"/g, '&quot;');
+
+        row.innerHTML = `
+          <div class="col-span-5 sm:col-span-3 flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg ${isToday ? 'bg-blue-500/25 text-blue-200' : 'bg-[#232328] text-zinc-300'} text-xs font-semibold flex items-center justify-center shrink-0">${d.dayNumber}</span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-medium text-zinc-100 flex items-center gap-1.5 flex-wrap">
+                <span class="truncate">${formatThaiShortDate(calDate)}</span>
+                ${isToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/25 text-blue-200 font-semibold">วันนี้</span>' : ''}
+              </div>
+              <div class="text-[10px] text-zinc-500">วันที่ ${d.dayNumber} ของสัปดาห์</div>
+            </div>
+          </div>
+
+          <div class="col-span-4 sm:col-span-3">
+            <div class="flex items-center bg-[#101012] border border-borderSubtle focus-within:border-emerald-500 rounded-xl px-2.5 py-1.5">
+              <span class="text-zinc-500 text-xs mr-1.5">฿</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value="${valAttr}"
+                placeholder="0"
+                oninput="updateDailyExpense(${idx}, 'amount', this.value)"
+                class="w-full bg-transparent text-right text-sm font-semibold text-white focus:outline-none tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div class="col-span-3 sm:col-span-2 text-right">
+            <div id="daily-rem-${idx}" class="text-xs font-semibold tabular-nums ${
+              d.hasVal ? (d.remainingAfter >= 0 ? 'text-emerald-400' : 'text-red-400') : 'text-zinc-500'
+            }">
+              ${d.hasVal ? (d.remainingAfter >= 0 ? `คงเหลือ ${formatBaht(d.remainingAfter, true)}` : `เกินงบ ${formatBaht(Math.abs(d.remainingAfter), true)}`) : 'รอกรอก'}
+            </div>
+            <div id="daily-sync-${idx}" class="text-[10px] text-zinc-500"></div>
+          </div>
+
+          <div class="col-span-12 sm:col-span-4">
+            <input
+              type="text"
+              value="${escapedNote}"
+              placeholder="โน้ต เช่น ข้าวเช้า + กาแฟ"
+              oninput="updateDailyExpense(${idx}, 'note', this.value)"
+              class="w-full bg-[#101012] border border-borderSubtle focus:border-zinc-500 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none"
+            />
+          </div>
+        `;
+        rowsEl.appendChild(row);
+      });
+
+      updateDailyFoodNumbersOnly();
+    }
+
+    function markDailyFoodSynced(wIdx, savedAt) {
+      if (!Array.isArray(state.savedDailyFood) || state.savedDailyFood.length !== MAX_DAILY_WEEKS) {
+        state.savedDailyFood = createEmptySavedDailyFood();
+      }
+      const stats = getDailyWeekStats(wIdx);
+      state.savedDailyFood[wIdx] = stats.dayDetails.map(d => {
+        const hasData = d.hasVal || d.note.trim() !== '';
+        if (!hasData) return null;
+        return {
+          hasVal: d.hasVal,
+          amount: Number(d.amount.toFixed(2)),
+          note: d.note.trim(),
+          cumulativeSpent: Number(d.cumulativeSpent.toFixed(2)),
+          remainingAfter: Number(d.remainingAfter.toFixed(2)),
+          savedAt
+        };
+      });
+    }
+
+    async function saveDailyFoodChangesToSheet(wIdx) {
+      if (!sheetConfig.webAppUrl) {
+        openSheetConfigModal();
+        showToast('กรุณาตั้งค่า Web App URL ก่อนส่งข้อมูล', 'error');
+        return;
+      }
+
+      const diff = getDailyFoodDiff(wIdx);
+      if (diff.pendingCount === 0) {
+        showToast(`ค่ากินสัปดาห์ที่ ${wIdx + 1} บันทึกล่าสุดครบแล้ว`, 'success');
+        return;
+      }
+
+      const periodLabel = getDefaultThaiPeriodLabel();
+      const payload = {
+        pin: sheetConfig.pin,
+        periodLabel,
+        note: `ค่ากินรายวัน ส.${wIdx + 1} (${diff.pendingCount} วัน)`,
+        summary: null,
+        weeks: [],
+        items: [],
+        dailyFood: diff.changedRows
+      };
+
+      const btn = document.getElementById('saveDailyFoodSheetBtn');
+      const btnText = document.getElementById('saveDailyFoodBtnText');
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = 'กำลังบันทึก...';
+
+      try {
+        const res = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (json.status === 'ok') {
+          const savedAt = json.savedAt || new Date().toLocaleString('th-TH');
+          sheetConfig.lastSyncAt = savedAt;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+
+          markDailyFoodSynced(wIdx, savedAt);
+
+          // ถ้ากรอกและบันทึกครบทุกวันของสัปดาห์นี้แล้ว เลื่อนไปสัปดาห์ถัดไปให้อัตโนมัติ
+          const dailyWeeksCount = getDailyCalendarWeeksForMonth().length;
+          let nextMsg = '';
+          if (diff.stats.loggedDays === diff.stats.totalDays && wIdx + 1 < dailyWeeksCount) {
+            state.activeDailyWeek = wIdx + 1;
+            nextMsg = ` • ครบ ${diff.stats.totalDays} วันแล้ว เลื่อนไปสัปดาห์ที่ ${wIdx + 2} ให้แล้ว!`;
+          }
+
+          saveState();
+          renderWeeklyTracker();
+          renderDailyFoodTracker();
+
+          showToast(
+            `บันทึกค่ากินสัปดาห์ที่ ${wIdx + 1} (${diff.pendingCount} วัน) ลง Sheet สำเร็จ!${nextMsg}`,
+            'success',
+            json.spreadsheetUrl || sheetConfig.spreadsheetUrl
+          );
+        } else {
+          throw new Error(json.message || 'ส่งข้อมูลไม่สำเร็จ');
+        }
+      } catch (err) {
+        showToast(`ส่งข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+        renderDailyFoodTracker();
+      }
+    }
+
+    function buildDailyFoodRowsForWeeks(weekIndices) {
+      const rows = [];
+      weekIndices.forEach(wIdx => {
+        const diff = getDailyFoodDiff(wIdx);
+        rows.push(...diff.changedRows);
+      });
+      return rows;
+    }
+
+    function createSavedWeekSnapshot(weekIdx, savedAt, periodLabel) {
+      const wIncome = getEffectiveWeekIncome(weekIdx);
+      const wPlan = calculatePlanForWeeklyIncome(wIncome);
+      return {
+        savedAt,
+        periodLabel,
+        rawWeekIncome: state.weekIncomes[weekIdx],
+        income: Number(wIncome.toFixed(2)),
+        savings: Number(wPlan.actualSavingsWeekly.toFixed(2)),
+        sinkingBill: Number(wPlan.sinkingWeekly.toFixed(2)),
+        living: Number(wPlan.livingWeekly.toFixed(2)),
+        checked: Boolean(state.checkedWeeks[weekIdx])
+      };
+    }
+
+    function isFullMonthSaved(extraSavedIndices = []) {
+      for (let i = 0; i < state.weeksCount; i++) {
+        const already = Boolean(state.savedWeeks && state.savedWeeks[i]);
+        if (!already && !extraSavedIndices.includes(i)) return false;
+      }
+      return true;
+    }
+
+    async function saveWeekToSheetDirect(weekIdx) {
+      if (!sheetConfig.webAppUrl) {
+        openSheetConfigModal();
+        showToast('กรุณาตั้งค่า Web App URL ก่อนส่งข้อมูล', 'error');
+        return;
+      }
+
+      const prevSaved = state.savedWeeks && state.savedWeeks[weekIdx];
+      const isEditMode = Boolean(prevSaved) && editingWeekIdx === weekIdx;
+
+      if (prevSaved && !isEditMode) {
+        showToast(`สัปดาห์ที่ ${weekIdx + 1} บันทึกไปแล้ว (หากต้องการเปลี่ยนให้กดปุ่ม "แก้ไข")`, 'error');
+        return;
+      }
+
+      const periodLabel = getDefaultThaiPeriodLabel();
+      const snap = computeSheetSnapshot([weekIdx]);
+      const curWeek = snap.weeks[0];
+      const dailyDiff = getDailyFoodDiff(weekIdx);
+
+      let payloadWeeks = [];
+      let payloadDaily = dailyDiff.changedRows;
+      let changeDesc = '';
+
+      if (!isEditMode) {
+        payloadWeeks = snap.weeks;
+        changeDesc = `สัปดาห์ที่ ${weekIdx + 1}`;
+      } else {
+        const weekChanged =
+          prevSaved.income !== curWeek.income ||
+          prevSaved.savings !== curWeek.savings ||
+          prevSaved.sinkingBill !== curWeek.sinkingBill ||
+          prevSaved.living !== curWeek.living ||
+          Boolean(prevSaved.checked) !== Boolean(curWeek.checked);
+
+        if (weekChanged) {
+          payloadWeeks = snap.weeks;
+        }
+
+        if (!weekChanged && payloadDaily.length === 0) {
+          showToast(`ยังไม่มีข้อมูลที่แก้ไขในสัปดาห์ที่ ${weekIdx + 1}`, 'error');
+          return;
+        }
+
+        const parts = [];
+        if (weekChanged) parts.push('ยอดรายสัปดาห์');
+        if (payloadDaily.length > 0) parts.push(`ค่ากิน ${payloadDaily.length} วัน`);
+        changeDesc = parts.join(' + ');
+      }
+
+      // สรุปรายเดือนจะส่งเข้า Sheet เฉพาะเมื่อครบทุกสัปดาห์ของเดือนแล้วเท่านั้น!
+      const willCompleteMonth = isFullMonthSaved([weekIdx]);
+      let payloadSummary = null;
+      if (willCompleteMonth) {
+        const allIndices = Array.from({ length: state.weeksCount }, (_, idx) => idx);
+        payloadSummary = computeSheetSnapshot(allIndices).summary;
+      }
+
+      const payload = {
+        pin: sheetConfig.pin,
+        periodLabel,
+        note: isEditMode ? `แก้ไข: ${changeDesc}` : `บันทึกสัปดาห์ที่ ${weekIdx + 1}`,
+        summary: payloadSummary,
+        weeks: payloadWeeks,
+        items: [],
+        dailyFood: payloadDaily
+      };
+
+      const weekBtn = document.getElementById(`week-save-btn-${weekIdx}`);
+      if (weekBtn) { weekBtn.disabled = true; weekBtn.textContent = 'กำลังส่ง...'; }
+
+      try {
+        const res = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow'
+        });
+
+        const json = await res.json();
+        if (json.status === 'ok') {
+          const savedAt = json.savedAt || new Date().toLocaleString('th-TH');
+          sheetConfig.lastSyncAt = savedAt;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+
+          if (!Array.isArray(state.savedWeeks) || state.savedWeeks.length !== MAX_CAL_WEEKS) state.savedWeeks = Array(MAX_CAL_WEEKS).fill(null);
+          state.savedWeeks[weekIdx] = createSavedWeekSnapshot(weekIdx, savedAt, periodLabel);
+          if (payloadDaily.length > 0) {
+            markDailyFoodSynced(weekIdx, savedAt);
+          }
+          editingWeekIdx = null;
+
+          // ถ้ากรอกค่ากินครบ 7 วันแล้วค่อยเลื่อนไปสัปดาห์ถัดไป หากยังไม่ครบ 7 วันให้อยู่สัปดาห์เดิมเพื่อกรอกค่ากินต่อได้ทุกวัน
+          let extraMsg = '';
+          if (willCompleteMonth) {
+            extraMsg = ' • ครบทั้งเดือนแล้ว ส่งสรุปรายเดือนเข้า Sheet เรียบร้อย 🎉';
+          } else {
+            extraMsg = ` • สรุปรายเดือนจะส่งเมื่อครบ ${state.weeksCount}/${state.weeksCount} สัปดาห์`;
+          }
+          if (dailyDiff.stats.loggedDays === dailyDiff.stats.totalDays && weekIdx + 1 < state.weeksCount) {
+            state.activeDailyWeek = weekIdx + 1;
+            extraMsg += ` → เลื่อนไปสัปดาห์ที่ ${weekIdx + 2}`;
+          }
+
+          saveState();
+          renderWeeklyTracker();
+          renderDailyFoodTracker();
+
+          showToast(
+            isEditMode
+              ? `อัปเดตเฉพาะข้อมูลที่แก้ไข (${changeDesc}) สัปดาห์ที่ ${weekIdx + 1} สำเร็จแล้ว!`
+              : `บันทึกสัปดาห์ที่ ${weekIdx + 1} สำเร็จ!${extraMsg}`,
+            'success',
+            json.spreadsheetUrl || sheetConfig.spreadsheetUrl
+          );
+        } else {
+          throw new Error(json.message || 'ส่งข้อมูลไม่สำเร็จ');
+        }
+      } catch (err) {
+        showToast(`ส่งข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+        renderWeeklyTracker();
+        renderDailyFoodTracker();
+      }
+    }
+
+    // =========================================================================
+    // Extra Income (รายรับพิเศษ)
+    // =========================================================================
+    const EXTRA_ALLOC_LABELS = {
+      savings: 'เก็บออม 100%',
+      living: 'เพิ่มงบกินอยู่',
+      bills: 'เข้ากล่องจ่ายบิล'
+    };
+
+    function getTodayIsoDate() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getExtraIncomeTotals() {
+      const list = Array.isArray(state.extraIncomes) ? state.extraIncomes : [];
+      return list.reduce((acc, ex) => {
+        const amt = Number(ex.amount) || 0;
+        acc.total += amt;
+        if (ex.allocation === 'savings') acc.savings += amt;
+        else if (ex.allocation === 'living') acc.living += amt;
+        else if (ex.allocation === 'bills') acc.bills += amt;
+        return acc;
+      }, { total: 0, savings: 0, living: 0, bills: 0 });
+    }
+
+    function addExtraIncome() {
+      const dateInput = document.getElementById('extraIncomeDate');
+      const titleInput = document.getElementById('extraIncomeTitle');
+      const amountInput = document.getElementById('extraIncomeAmount');
+      const allocInput = document.getElementById('extraIncomeAlloc');
+
+      const dateVal = (dateInput && dateInput.value) || getTodayIsoDate();
+      const title = (titleInput && titleInput.value.trim()) || '';
+      const amount = Math.max(0, parseFloat(amountInput && amountInput.value) || 0);
+      const allocation = (allocInput && allocInput.value) || 'savings';
+
+      if (!title) {
+        if (titleInput) titleInput.focus();
+        showToast('กรุณากรอกชื่อรายการรายรับพิเศษ', 'error');
+        return;
+      }
+      if (amount <= 0) {
+        if (amountInput) amountInput.focus();
+        showToast('กรุณากรอกจำนวนเงินมากกว่า 0 บาท', 'error');
+        return;
+      }
+
+      if (!Array.isArray(state.extraIncomes)) state.extraIncomes = [];
+      state.extraIncomes.push({
+        id: 'extra_' + Date.now(),
+        date: dateVal,
+        title,
+        amount,
+        allocation,
+        synced: false
+      });
+
+      if (titleInput) titleInput.value = '';
+      if (amountInput) amountInput.value = '';
+
+      saveState();
+      renderExtraIncomeSection();
+      updateTrackerSummary();
+      updateDailyFoodNumbersOnly();
+      showToast(`เพิ่มรายรับพิเศษ "${title}" (+${formatBaht(amount, true)}) แล้ว`, 'success');
+    }
+
+    async function deleteExtraIncome(id) {
+      if (!Array.isArray(state.extraIncomes)) return;
+      const target = state.extraIncomes.find(x => x.id === id);
+      state.extraIncomes = state.extraIncomes.filter(x => x.id !== id);
+      saveState();
+      renderExtraIncomeSection();
+      updateTrackerSummary();
+      updateDailyFoodNumbersOnly();
+
+      // ถ้าเคยส่งขึ้น Sheet แล้ว ลบแถวใน Sheet ให้ด้วย
+      if (target && target.synced && sheetConfig.webAppUrl) {
+        try {
+          const dObj = new Date(target.date + 'T00:00:00');
+          await fetch(sheetConfig.webAppUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              pin: sheetConfig.pin,
+              periodLabel: getDefaultThaiPeriodLabel(),
+              note: 'ลบรายรับพิเศษ',
+              summary: null,
+              weeks: [],
+              items: [],
+              dailyFood: [],
+              extraIncomes: [{
+                dateLabel: formatThaiShortDate(dObj),
+                title: target.title,
+                deleted: true
+              }]
+            }),
+            redirect: 'follow'
+          });
+        } catch (e) {
+          // Ignore network error on delete
+        }
+      }
+    }
+
+    function renderExtraIncomeSection() {
+      const dateInput = document.getElementById('extraIncomeDate');
+      if (dateInput && !dateInput.value) {
+        dateInput.value = getTodayIsoDate();
+      }
+
+      const list = Array.isArray(state.extraIncomes) ? state.extraIncomes : [];
+      const totals = getExtraIncomeTotals();
+      const badge = document.getElementById('extraIncomeTotalBadge');
+      if (badge) badge.textContent = `+${formatBaht(totals.total, true)}`;
+
+      const unsyncedCount = list.filter(x => !x.synced).length;
+      const btnText = document.getElementById('saveExtraIncomeBtnText');
+      if (btnText) {
+        btnText.textContent = unsyncedCount > 0
+          ? `บันทึกรายรับพิเศษลง Sheet (${unsyncedCount})`
+          : 'บันทึกรายรับพิเศษลง Sheet';
+      }
+
+      const listEl = document.getElementById('extraIncomeList');
+      if (!listEl) return;
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<div class="text-xs text-zinc-500 text-center py-3 bg-[#141416] border border-borderSubtle/60 rounded-2xl">ยังไม่มีรายรับพิเศษในเดือนนี้</div>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      list.forEach(ex => {
+        const dObj = ex.date ? new Date(ex.date + 'T00:00:00') : new Date();
+        const allocBadgeColor = ex.allocation === 'savings'
+          ? 'bg-teal-500/15 text-teal-300 border-teal-500/30'
+          : ex.allocation === 'living'
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-blue-500/15 text-blue-300 border-blue-500/30';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 bg-[#161618] border border-borderSubtle rounded-2xl px-4 py-2.5';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-medium text-white truncate">${ex.title}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full border ${allocBadgeColor}">${EXTRA_ALLOC_LABELS[ex.allocation] || ex.allocation}</span>
+              ${ex.synced ? '<span class="text-[10px] text-emerald-400">✓ ส่งแล้ว</span>' : '<span class="text-[10px] text-amber-300">รอบันทึก</span>'}
+            </div>
+            <div class="text-[11px] text-zinc-500 mt-0.5">${formatThaiShortDate(dObj)}</div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="font-display text-sm sm:text-base font-bold text-teal-400 tabular-nums">+${formatBaht(ex.amount, true)}</span>
+            <button
+              type="button"
+              onclick="deleteExtraIncome('${ex.id}')"
+              title="ลบรายรับพิเศษ"
+              class="text-zinc-500 hover:text-red-400 p-1 rounded-lg hover:bg-red-500/10 transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    async function saveExtraIncomesToSheet() {
+      if (!sheetConfig.webAppUrl) {
+        openSheetConfigModal();
+        showToast('กรุณาตั้งค่า Web App URL ก่อนส่งข้อมูล', 'error');
+        return;
+      }
+
+      const list = Array.isArray(state.extraIncomes) ? state.extraIncomes : [];
+      const pending = list.filter(x => !x.synced);
+      if (pending.length === 0) {
+        showToast(list.length > 0 ? 'รายรับพิเศษทั้งหมดถูกบันทึกลง Sheet แล้ว' : 'ยังไม่มีรายรับพิเศษที่จะบันทึก', 'success');
+        return;
+      }
+
+      const extraPayload = pending.map(ex => {
+        const dObj = ex.date ? new Date(ex.date + 'T00:00:00') : new Date();
+        return {
+          dateLabel: formatThaiShortDate(dObj),
+          title: ex.title,
+          amount: Number(ex.amount || 0),
+          allocationLabel: EXTRA_ALLOC_LABELS[ex.allocation] || ex.allocation,
+          note: ''
+        };
+      });
+
+      const btn = document.getElementById('saveExtraIncomeSheetBtn');
+      const btnText = document.getElementById('saveExtraIncomeBtnText');
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = 'กำลังส่ง...';
+
+      try {
+        const res = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            pin: sheetConfig.pin,
+            periodLabel: getDefaultThaiPeriodLabel(),
+            note: `รายรับพิเศษ ${extraPayload.length} รายการ`,
+            summary: null,
+            weeks: [],
+            items: [],
+            dailyFood: [],
+            extraIncomes: extraPayload
+          }),
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (json.status === 'ok') {
+          const savedAt = json.savedAt || new Date().toLocaleString('th-TH');
+          sheetConfig.lastSyncAt = savedAt;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+
+          pending.forEach(x => { x.synced = true; });
+          saveState();
+          renderExtraIncomeSection();
+          showToast(
+            `บันทึกรายรับพิเศษ ${extraPayload.length} รายการลง Google Sheet แล้ว!`,
+            'success',
+            json.spreadsheetUrl || sheetConfig.spreadsheetUrl
+          );
+        } else {
+          throw new Error(json.message || 'ส่งข้อมูลไม่สำเร็จ');
+        }
+      } catch (err) {
+        showToast(`ส่งข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+        renderExtraIncomeSection();
+      }
+    }
+
+    function renderAll() {
+      syncWeeksCountFromCalendar();
+      renderCalendarHeader();
+      updateSummaryAndBar();
+      renderCategories();
+      renderWeeklyTracker();
+      renderDailyFoodTracker();
+      renderExtraIncomeSection();
+    }
+
+    // Bind main weekly income input
+    document.getElementById('weeklyIncomeInput').addEventListener('input', (e) => {
+      state.weeklyIncome = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      updateSummaryAndBar();
+      updateCategoryNumbersOnly();
+      renderWeeklyTracker();
+      updateDailyFoodNumbersOnly();
+    });
+
+    // Bind target savings % input
+    document.getElementById('savingsPctInput').addEventListener('input', (e) => {
+      state.savingsTargetPct = Math.min(80, Math.max(0, parseFloat(e.target.value) || 0));
+      saveState();
+      updateSummaryAndBar();
+      updateCategoryNumbersOnly();
+      renderWeeklyTracker();
+      updateDailyFoodNumbersOnly();
+    });
+
+    // =========================================================================
+    // Google Sheets Integration (Apps Script Web App)
+    // =========================================================================
+    const SHEET_CONFIG_KEY = 'thai_weekly_sinking_fund_sheet_cfg_v1';
+    const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxlDrCsEibHEtRfDinh280fY4OmT1pF3_7UBXTkSqHNgjRbTBRlom7cMfDSh0Y-7DAx/exec';
+
+    const APPS_SCRIPT_CODE = [
+      '/**',
+      ' * Google Apps Script สำหรับรับข้อมูลจาก "แผนงบประมาณรายอาทิตย์ → รายเดือน"',
+      ' */',
+      '// ตั้งรหัสผ่าน PIN (4–6 หลัก) ของคุณตรงนี้ก่อน Deploy',
+      'const SECRET_PIN = "123456";',
+      '',
+      'function verifyPin(pin) {',
+      '  if (!SECRET_PIN) return true;',
+      '  return String(pin || "").trim() === String(SECRET_PIN).trim();',
+      '}',
+      '',
+      'function doGet(e) {',
+      '  try {',
+      '    const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : "";',
+      '    if (!verifyPin(pin)) {',
+      '      return createJsonResponse({ status: "unauthorized", message: "รหัส PIN ไม่ถูกต้อง" });',
+      '    }',
+      '    const ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";',
+      '    if (action === "load") {',
+      '      const period = (e && e.parameter && e.parameter.period) ? String(e.parameter.period).trim() : "";',
+      '      return createJsonResponse({',
+      '        status: "ok", action: "load", period: period,',
+      '        spreadsheetName: ss.getName(), spreadsheetUrl: ss.getUrl(),',
+      '        weeks: loadWeeklyRows(ss, period),',
+      '        dailyFood: loadDailyFoodRows(ss, period),',
+      '        extraIncomes: loadExtraIncomeRows(ss, period)',
+      '      });',
+      '    }',
+      '    return createJsonResponse({',
+      '      status: "ok",',
+      '      message: "เชื่อมต่อ Google Sheet สำเร็จ",',
+      '      spreadsheetName: ss.getName(),',
+      '      spreadsheetUrl: ss.getUrl()',
+      '    });',
+      '  } catch (err) {',
+      '    return createJsonResponse({ status: "error", message: err.toString() });',
+      '  }',
+      '}',
+      '',
+      'function parseLeadingNumber(text) { const m = String(text || "").match(/(\\d+)/); return m ? Number(m[1]) : 0; }',
+      'function parseSheetNum(val) { const n = Number(String(val || "").replace(/[^0-9.-]/g, "")); return isNaN(n) ? 0 : n; }',
+      '',
+      'function loadWeeklyRows(ss, period) {',
+      '  const sheet = ss.getSheetByName("บันทึกรายสัปดาห์");',
+      '  if (!sheet || sheet.getLastRow() <= 1) return [];',
+      '  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(10, sheet.getLastColumn())).getDisplayValues();',
+      '  const out = [];',
+      '  rows.forEach(function (r) {',
+      '    const rowPeriod = String(r[1] || "").trim();',
+      '    if (period && rowPeriod !== period) return;',
+      '    const weekNumber = parseLeadingNumber(r[2]);',
+      '    if (weekNumber <= 0) return;',
+      '    out.push({ savedAt: String(r[0] || "").trim(), periodLabel: rowPeriod, weekNumber: weekNumber, income: parseSheetNum(r[3]), savings: parseSheetNum(r[4]), sinkingBill: parseSheetNum(r[5]), living: parseSheetNum(r[6]), dailyLiving: parseSheetNum(r[7]), checked: String(r[8] || "").trim() === "หักเก็บแล้ว" });',
+      '  });',
+      '  return out;',
+      '}',
+      '',
+      'function loadDailyFoodRows(ss, period) {',
+      '  const sheet = ss.getSheetByName("บันทึกค่ากินรายวัน");',
+      '  if (!sheet || sheet.getLastRow() <= 1) return [];',
+      '  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(9, sheet.getLastColumn())).getDisplayValues();',
+      '  const out = [];',
+      '  rows.forEach(function (r) {',
+      '    const rowPeriod = String(r[1] || "").trim();',
+      '    if (period && rowPeriod !== period) return;',
+      '    const weekNumber = parseLeadingNumber(r[2]);',
+      '    const dayNumber = parseLeadingNumber(r[3]);',
+      '    if (weekNumber <= 0 || dayNumber <= 0) return;',
+      '    out.push({ savedAt: String(r[0] || "").trim(), periodLabel: rowPeriod, weekNumber: weekNumber, dayNumber: dayNumber, weeklyBudget: parseSheetNum(r[4]), amount: parseSheetNum(r[5]), cumulativeSpent: parseSheetNum(r[6]), remainingAfter: parseSheetNum(r[7]), note: String(r[8] || "").trim() });',
+      '  });',
+      '  return out;',
+      '}',
+      '',
+      'function loadExtraIncomeRows(ss, period) {',
+      '  const sheet = ss.getSheetByName("รายรับพิเศษ");',
+      '  if (!sheet || sheet.getLastRow() <= 1) return [];',
+      '  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(7, sheet.getLastColumn())).getDisplayValues();',
+      '  const out = [];',
+      '  rows.forEach(function (r) {',
+      '    const rowPeriod = String(r[1] || "").trim();',
+      '    if (period && rowPeriod !== period) return;',
+      '    const title = String(r[3] || "").trim();',
+      '    if (!title) return;',
+      '    out.push({ savedAt: String(r[0] || "").trim(), periodLabel: rowPeriod, dateLabel: String(r[2] || "").trim(), title: title, amount: parseSheetNum(r[4]), allocationLabel: String(r[5] || "").trim(), note: String(r[6] || "").trim() });',
+      '  });',
+      '  return out;',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  try {',
+      '    if (!e || !e.postData || !e.postData.contents) {',
+      '      return createJsonResponse({ status: "error", message: "ไม่พบข้อมูลที่ส่งมา" });',
+      '    }',
+      '    const data = JSON.parse(e.postData.contents);',
+      '    if (!verifyPin(data.pin)) {',
+      '      return createJsonResponse({ status: "unauthorized", message: "รหัส PIN ไม่ถูกต้อง ไม่สามารถบันทึกข้อมูลได้" });',
+      '    }',
+      '    const ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '    const tz = Session.getScriptTimeZone() || "Asia/Bangkok";',
+      '    const timestamp = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");',
+      '    const periodLabel = data.periodLabel || Utilities.formatDate(new Date(), tz, "yyyy-MM");',
+      '    const note = data.note || "";',
+      '',
+      '    // 1. สรุปรายเดือน (Key: เดือน / รอบบิล)',
+      '    if (data.summary) {',
+      '      const summarySheet = getOrCreateSheet(ss, "สรุปรายเดือน", [',
+      '        "วันเวลาที่บันทึก", "เดือน / รอบบิล", "รายรับหลัก/อาทิตย์", "จำนวนอาทิตย์",',
+      '        "เป้าออม (%)", "โหมดแบ่งงบ", "รายรับรวมทั้งเดือน (จริง)", "เงินออมสะสม (ติ๊กแล้ว)",',
+      '        "เป้ารวมเงินออมทั้งเดือน", "กล่องบิลสะสม (ติ๊กแล้ว)", "เป้ากล่องบิลทั้งเดือน",',
+      '        "งบกินอยู่รวมทั้งเดือน", "สถานะสัปดาห์", "หมายเหตุ"',
+      '      ]);',
+      '      const s = data.summary;',
+      '      upsertRow(summarySheet, [1], [periodLabel], [',
+      '        timestamp, periodLabel, Number(s.weeklyIncome || 0), Number(s.weeksCount || 1),',
+      '        Number(s.savingsTargetPct || 0), s.allocationModeLabel || "",',
+      '        Number(s.totalMonthlyIncome || 0), Number(s.accumulatedSavings || 0),',
+      '        Number(s.projectedMonthlySavings || 0), Number(s.accumulatedBills || 0),',
+      '        Number(s.targetBillsMonthly || 0), Number(s.totalMonthlyLiving || 0),',
+      '        s.checkedSummary || "", note',
+      '      ]);',
+      '    }',
+      '',
+      '    // 2. บันทึกรายสัปดาห์ (Key: เดือน / รอบบิล + สัปดาห์ที่)',
+      '    if (Array.isArray(data.weeks) && data.weeks.length > 0) {',
+      '      const weeklySheet = getOrCreateSheet(ss, "บันทึกรายสัปดาห์", [',
+      '        "วันเวลาที่บันทึก", "เดือน / รอบบิล", "สัปดาห์ที่", "รายรับจริง (บาท)",',
+      '        "หักเก็บออม (บาท)", "หักเข้ากล่องบิล (บาท)", "งบกินอยู่ประจำวัน (บาท)",',
+      '        "เฉลี่ยต่อวัน (บาท)", "สถานะหักเก็บ", "หมายเหตุ"',
+      '      ]);',
+      '      data.weeks.forEach(function (w) {',
+      '        const weekLabel = "สัปดาห์ที่ " + w.weekNumber;',
+      '        upsertRow(weeklySheet, [1, 2], [periodLabel, weekLabel], [',
+      '          timestamp, periodLabel, weekLabel,',
+      '          Number(w.income || 0), Number(w.savings || 0), Number(w.sinkingBill || 0),',
+      '          Number(w.living || 0), Number(w.dailyLiving || 0),',
+      '          w.checked ? "หักเก็บแล้ว" : "ยังไม่หัก", note',
+      '        ]);',
+      '      });',
+      '    }',
+      '',
+      '    // 3. รายการค่าใช้จ่าย (Key: เดือน / รอบบิล + หมวดหมู่ + ชื่อรายการ)',
+      '    if (Array.isArray(data.items) && data.items.length > 0) {',
+      '      const itemsSheet = getOrCreateSheet(ss, "รายการค่าใช้จ่าย", [',
+      '        "วันเวลาที่บันทึก", "เดือน / รอบบิล", "หมวดหมู่", "ชื่อรายการ",',
+      '        "ประเภทฐาน", "ยอดฐาน (บาท)", "จัดสรรต่ออาทิตย์ (บาท)", "จัดสรรต่อเดือน (บาท)"',
+      '      ]);',
+      '      data.items.forEach(function (item) {',
+      '        const cat = item.category || "";',
+      '        const name = item.name || "";',
+      '        upsertRow(itemsSheet, [1, 2, 3], [periodLabel, cat, name], [',
+      '          timestamp, periodLabel, cat, name,',
+      '          item.freq === "weekly" ? "รายอาทิตย์" : "รายเดือน",',
+      '          Number(item.baseAmount || 0), Number(item.allocatedWeekly || 0), Number(item.allocatedMonthly || 0)',
+      '        ]);',
+      '      });',
+      '    }',
+      '',
+      '    // 4. บันทึกค่ากินรายวัน (Key: เดือน / รอบบิล + สัปดาห์ที่ + วันที่)',
+      '    if (Array.isArray(data.dailyFood) && data.dailyFood.length > 0) {',
+      '      const dailySheet = getOrCreateSheet(ss, "บันทึกค่ากินรายวัน", [',
+      '        "วันเวลาที่บันทึก", "เดือน / รอบบิล", "สัปดาห์ที่", "วันที่",',
+      '        "งบกินอยู่ประจำสัปดาห์ (บาท)", "ค่ากิน/ใช้จ่าย (บาท)",',
+      '        "ใช้สะสม (บาท)", "คงเหลือหลังหัก (บาท)", "รายละเอียด / หมายเหตุ"',
+      '      ]);',
+      '      data.dailyFood.forEach(function (d) {',
+      '        const weekLabel = "สัปดาห์ที่ " + d.weekNumber;',
+      '        const dayLabel = "วันที่ " + d.dayNumber;',
+      '        if (d.deleted) {',
+      '          deleteRowByKey(dailySheet, [1, 2, 3], [periodLabel, weekLabel, dayLabel]);',
+      '          return;',
+      '        }',
+      '        upsertRow(dailySheet, [1, 2, 3], [periodLabel, weekLabel, dayLabel], [',
+      '          timestamp, periodLabel, weekLabel, dayLabel,',
+      '          Number(d.weeklyBudget || 0), Number(d.amount || 0),',
+      '          Number(d.cumulativeSpent || 0), Number(d.remainingAfter || 0), d.note || note',
+      '        ]);',
+      '      });',
+      '    }',
+      '',
+      '    // 5. รายรับพิเศษ (Key: เดือน / รอบบิล + วันที่รับเงิน + ชื่อรายรับพิเศษ)',
+      '    if (Array.isArray(data.extraIncomes) && data.extraIncomes.length > 0) {',
+      '      const extraSheet = getOrCreateSheet(ss, "รายรับพิเศษ", [',
+      '        "วันเวลาที่บันทึก", "เดือน / รอบบิล", "วันที่รับเงิน", "ชื่อรายรับพิเศษ",',
+      '        "จำนวนเงิน (บาท)", "การจัดสรร", "หมายเหตุ"',
+      '      ]);',
+      '      data.extraIncomes.forEach(function (ex) {',
+      '        const dateStr = ex.dateLabel || "";',
+      '        const title = ex.title || "";',
+      '        if (ex.deleted) {',
+      '          deleteRowByKey(extraSheet, [1, 2, 3], [periodLabel, dateStr, title]);',
+      '          return;',
+      '        }',
+      '        upsertRow(extraSheet, [1, 2, 3], [periodLabel, dateStr, title], [',
+      '          timestamp, periodLabel, dateStr, title,',
+      '          Number(ex.amount || 0), ex.allocationLabel || "", ex.note || note',
+      '        ]);',
+      '      });',
+      '    }',
+      '',
+      '    return createJsonResponse({',
+      '      status: "ok",',
+      '      message: "บันทึกข้อมูลลง Google Sheet สำเร็จ",',
+      '      savedAt: timestamp,',
+      '      spreadsheetName: ss.getName(),',
+      '      spreadsheetUrl: ss.getUrl()',
+      '    });',
+      '  } catch (err) {',
+      '    return createJsonResponse({ status: "error", message: err.toString() });',
+      '  }',
+      '}',
+      '',
+      'function upsertRow(sheet, keyCols, keyVals, rowData) {',
+      '  const lastRow = sheet.getLastRow();',
+      '  if (lastRow > 1) {',
+      '    const existing = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();',
+      '    for (let r = existing.length - 1; r >= 0; r--) {',
+      '      let match = true;',
+      '      for (let k = 0; k < keyCols.length; k++) {',
+      '        if (String(existing[r][keyCols[k]]).trim() !== String(keyVals[k]).trim()) { match = false; break; }',
+      '      }',
+      '      if (match) {',
+      '        sheet.getRange(r + 2, 1, 1, rowData.length).setValues([rowData]);',
+      '        sheet.getRange(r + 2, 2).setNumberFormat("@").setValue(String(rowData[1]));',
+      '        return;',
+      '      }',
+      '    }',
+      '  }',
+      '  sheet.appendRow(rowData);',
+      '  const newRow = sheet.getLastRow();',
+      '  sheet.getRange(newRow, 2).setNumberFormat("@").setValue(String(rowData[1]));',
+      '}',
+      '',
+      'function deleteRowByKey(sheet, keyCols, keyVals) {',
+      '  const lastRow = sheet.getLastRow();',
+      '  if (lastRow <= 1) return;',
+      '  const existing = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();',
+      '  for (let r = existing.length - 1; r >= 0; r--) {',
+      '    let match = true;',
+      '    for (let k = 0; k < keyCols.length; k++) {',
+      '      if (String(existing[r][keyCols[k]]).trim() !== String(keyVals[k]).trim()) { match = false; break; }',
+      '    }',
+      '    if (match) sheet.deleteRow(r + 2);',
+      '  }',
+      '}',
+      '',
+      'function getOrCreateSheet(ss, name, headers) {',
+      '  let sheet = ss.getSheetByName(name);',
+      '  if (!sheet) {',
+      '    sheet = ss.insertSheet(name);',
+      '    sheet.appendRow(headers);',
+      '    const headerRange = sheet.getRange(1, 1, 1, headers.length);',
+      '    headerRange.setFontWeight("bold");',
+      '    headerRange.setBackground("#1f2937");',
+      '    headerRange.setFontColor("#ffffff");',
+      '    sheet.setFrozenRows(1);',
+      '  }',
+      '  return sheet;',
+      '}',
+      '',
+      'function createJsonResponse(obj) {',
+      '  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);',
+      '}'
+    ].join('\n');
+
+    let sheetConfig = loadSheetConfig();
+
+    function loadSheetConfig() {
+      try {
+        const raw = localStorage.getItem(SHEET_CONFIG_KEY);
+        if (!raw) return { webAppUrl: DEFAULT_WEB_APP_URL, spreadsheetUrl: '', lastSyncAt: '', pin: '' };
+        const parsed = JSON.parse(raw);
+        return {
+          webAppUrl: parsed.webAppUrl || DEFAULT_WEB_APP_URL,
+          spreadsheetUrl: parsed.spreadsheetUrl || '',
+          lastSyncAt: parsed.lastSyncAt || '',
+          pin: parsed.pin || ''
+        };
+      } catch (e) {
+        return { webAppUrl: DEFAULT_WEB_APP_URL, spreadsheetUrl: '', lastSyncAt: '', pin: '' };
+      }
+    }
+
+    function showPinLockModal(errorMsg = '') {
+      const overlay = document.getElementById('pinLockOverlay');
+      const input = document.getElementById('pinLockInput');
+      const errBox = document.getElementById('pinLockError');
+      if (input) input.value = '';
+      if (errBox) {
+        if (errorMsg) {
+          errBox.textContent = errorMsg;
+          errBox.classList.remove('hidden');
+        } else {
+          errBox.textContent = '';
+          errBox.classList.add('hidden');
+        }
+      }
+      if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+      setTimeout(() => { if (input) input.focus(); }, 60);
+    }
+
+    function hidePinLockModal() {
+      const overlay = document.getElementById('pinLockOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    function lockAppPin(reason = '') {
+      sheetConfig.pin = '';
+      persistSheetConfig();
+      showPinLockModal(reason);
+    }
+
+    function handleUnauthorizedResponse(msg = 'รหัส PIN ไม่ถูกต้องหรือมีการเปลี่ยนรหัส กรุณากรอกใหม่') {
+      lockAppPin(msg);
+      showToast(msg, 'error');
+    }
+
+    async function verifyAndUnlockPin() {
+      const input = document.getElementById('pinLockInput');
+      const errBox = document.getElementById('pinLockError');
+      const btn = document.getElementById('pinUnlockBtn');
+      const pin = (input && input.value || '').trim();
+
+      if (pin.length < 4 || pin.length > 6) {
+        errBox.textContent = 'กรุณากรอกรหัส PIN 4–6 หลัก';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบรหัส PIN...';
+      errBox.classList.add('hidden');
+
+      try {
+        const baseUrl = sheetConfig.webAppUrl || DEFAULT_WEB_APP_URL;
+        const sep = baseUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${baseUrl}${sep}action=verify&pin=${encodeURIComponent(pin)}`, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        const json = await res.json();
+
+        if (json.status === 'ok') {
+          sheetConfig.webAppUrl = baseUrl;
+          sheetConfig.pin = pin;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+          hidePinLockModal();
+          showToast('ปลดล็อกสำเร็จ! กำลังดึงข้อมูลล่าสุดจาก Google Sheet...', 'success');
+          syncFromGoogleSheet(true);
+        } else {
+          errBox.textContent = json.message || 'รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่';
+          errBox.classList.remove('hidden');
+          if (input) { input.value = ''; input.focus(); }
+        }
+      } catch (err) {
+        errBox.textContent = `เชื่อมต่อตรวจสอบ PIN ไม่สำเร็จ: ${err.message}`;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ปลดล็อกและซิงก์ข้อมูล';
+      }
+    }
+
+    function persistSheetConfig() {
+      try {
+        localStorage.setItem(SHEET_CONFIG_KEY, JSON.stringify(sheetConfig));
+      } catch (e) {
+        // Ignore storage errors
+      }
+      updateSheetStatusUI();
+    }
+
+    function updateSheetStatusUI() {
+      const dot = document.getElementById('sheetStatusDot');
+      if (dot) {
+        dot.className = sheetConfig.webAppUrl
+          ? 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-card'
+          : 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-card';
+      }
+
+      const footer = document.getElementById('lastSheetSyncFooter');
+      if (footer) {
+        if (sheetConfig.lastSyncAt) {
+          footer.classList.remove('hidden');
+          const linkHtml = sheetConfig.spreadsheetUrl
+            ? ` • <a href="${sheetConfig.spreadsheetUrl}" target="_blank" rel="noopener noreferrer" class="underline hover:text-emerald-300">เปิด Google Sheet ↗</a>`
+            : '';
+          footer.innerHTML = `บันทึกลง Google Sheet ล่าสุด: ${sheetConfig.lastSyncAt}${linkHtml}`;
+        } else {
+          footer.classList.add('hidden');
+        }
+      }
+
+      const openSheetBtn = document.getElementById('openLinkedSheetBtn');
+      if (openSheetBtn) {
+        if (sheetConfig.spreadsheetUrl) {
+          openSheetBtn.href = sheetConfig.spreadsheetUrl;
+          openSheetBtn.classList.remove('hidden');
+        } else {
+          openSheetBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function getDefaultThaiPeriodLabel() {
+      const { year, monthIndex } = getSelectedYearMonth();
+      return `${THAI_MONTHS_SHORT[monthIndex]} ${year + 543}`;
+    }
+
+    let selectedSheetWeeks = [];
+
+    function computeSheetSnapshot(weekIndices) {
+      const validIndices = (Array.isArray(weekIndices) ? weekIndices : [])
+        .filter(i => i >= 0 && i < state.weeksCount)
+        .sort((a, b) => a - b);
+
+      let selectedIncome = 0;
+      let selectedBills = 0;
+      let selectedSavings = 0;
+      let selectedLiving = 0;
+      let projectedMonthlySavings = 0;
+      let targetBillsMonthly = 0;
+      const weeks = [];
+
+      for (let i = 0; i < state.weeksCount; i++) {
+        const wIncome = getEffectiveWeekIncome(i);
+        const wPlan = calculatePlanForWeeklyIncome(wIncome);
+        const calWeek = getCalendarWeeksForMonth()[i];
+        const realDays = calWeek ? calWeek.daysCount : 7;
+        const realDailyLiving = wPlan.livingWeekly / realDays;
+        projectedMonthlySavings += wPlan.actualSavingsWeekly;
+        targetBillsMonthly = wPlan.baseSinkingMonthly;
+      }
+
+      validIndices.forEach(i => {
+        const wIncome = getEffectiveWeekIncome(i);
+        const wPlan = calculatePlanForWeeklyIncome(wIncome);
+        const calWeek = getCalendarWeeksForMonth()[i];
+        const realDays = calWeek ? calWeek.daysCount : 7;
+        const realDailyLiving = wPlan.livingWeekly / realDays;
+        const isChecked = !!state.checkedWeeks[i];
+
+        selectedIncome += wIncome;
+        selectedBills += wPlan.sinkingWeekly;
+        selectedSavings += wPlan.actualSavingsWeekly;
+        selectedLiving += wPlan.livingWeekly;
+
+        weeks.push({
+          weekNumber: i + 1,
+          income: Number(wIncome.toFixed(2)),
+          savings: Number(wPlan.actualSavingsWeekly.toFixed(2)),
+          sinkingBill: Number(wPlan.sinkingWeekly.toFixed(2)),
+          living: Number(wPlan.livingWeekly.toFixed(2)),
+          dailyLiving: Number(realDailyLiving.toFixed(2)),
+          checked: isChecked
+        });
+      });
+
+      const selectedCount = validIndices.length;
+      const weekLabelList = validIndices.map(i => `ส.${i + 1}`).join(', ');
+
+      // คำนวณรายการค่าใช้จ่ายตามจำนวนสัปดาห์ที่เลือกส่งจริง (เช่น ส่ง 1 สัปดาห์ = ยอด 1 สัปดาห์)
+      const avgSelectedIncome = selectedCount > 0 ? selectedIncome / selectedCount : state.weeklyIncome;
+      const refPlan = calculatePlanForWeeklyIncome(avgSelectedIncome);
+      const items = [];
+      state.categories.forEach(cat => {
+        cat.items.forEach(item => {
+          const allocW = refPlan.allocatedItemsWeekly[item.id] || 0;
+          items.push({
+            category: cat.label,
+            name: item.name,
+            freq: item.freq,
+            baseAmount: Number((item.amount || 0).toFixed(2)),
+            allocatedWeekly: Number(allocW.toFixed(2)),
+            allocatedMonthly: Number((allocW * Math.max(1, selectedCount)).toFixed(2))
+          });
+        });
+      });
+
+      const summary = {
+        weeklyIncome: Number(avgSelectedIncome.toFixed(2)),
+        weeksCount: selectedCount,
+        savingsTargetPct: state.savingsTargetPct,
+        allocationModeLabel: state.allocationMode === 'fixed_bills'
+          ? 'ล็อกบิลคงที่ + ปรับค่ากินอยู่'
+          : 'แบ่งตามสัดส่วน % ทั้งหมด',
+        totalMonthlyIncome: Number(selectedIncome.toFixed(2)),
+        accumulatedSavings: Number(selectedSavings.toFixed(2)),
+        projectedMonthlySavings: Number(projectedMonthlySavings.toFixed(2)),
+        accumulatedBills: Number(selectedBills.toFixed(2)),
+        targetBillsMonthly: Number(targetBillsMonthly.toFixed(2)),
+        totalMonthlyLiving: Number(selectedLiving.toFixed(2)),
+        checkedSummary: selectedCount > 0
+          ? `${selectedCount}/${state.weeksCount} สัปดาห์ (${weekLabelList})`
+          : `0/${state.weeksCount} สัปดาห์`
+      };
+
+      return { summary, weeks, items, selectedCount };
+    }
+
+    function renderSheetWeekSelector() {
+      const container = document.getElementById('sheetWeekSelector');
+      container.innerHTML = '';
+
+      for (let i = 0; i < state.weeksCount; i++) {
+        const isSelected = selectedSheetWeeks.includes(i);
+        const isCheckedInTracker = !!state.checkedWeeks[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleSheetWeekSelection(i);
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 ${
+          isSelected
+            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200'
+            : 'border-borderSubtle bg-[#101012] text-zinc-400 hover:text-zinc-200'
+        }`;
+        btn.innerHTML = `
+          <span>สัปดาห์ที่ ${i + 1}</span>
+          ${isCheckedInTracker ? '<span class="text-[10px] text-emerald-400">✓</span>' : ''}
+        `;
+        container.appendChild(btn);
+      }
+
+      updateSaveSheetModalPreview();
+    }
+
+    function toggleSheetWeekSelection(index) {
+      if (selectedSheetWeeks.includes(index)) {
+        selectedSheetWeeks = selectedSheetWeeks.filter(i => i !== index);
+      } else {
+        selectedSheetWeeks = [...selectedSheetWeeks, index].sort((a, b) => a - b);
+      }
+      renderSheetWeekSelector();
+    }
+
+    function selectCheckedWeeksForSheet() {
+      selectedSheetWeeks = [];
+      for (let i = 0; i < state.weeksCount; i++) {
+        if (state.checkedWeeks[i]) selectedSheetWeeks.push(i);
+      }
+      renderSheetWeekSelector();
+    }
+
+    function selectAllWeeksForSheet() {
+      selectedSheetWeeks = Array.from({ length: state.weeksCount }, (_, i) => i);
+      renderSheetWeekSelector();
+    }
+
+    function updateSaveSheetModalPreview() {
+      const snap = computeSheetSnapshot(selectedSheetWeeks);
+      const count = snap.selectedCount;
+
+      document.getElementById('optWeeksSelectedLabel').textContent = count > 0
+        ? `(ส่ง ${count} สัปดาห์: ${selectedSheetWeeks.map(i => `ส.${i + 1}`).join(', ')})`
+        : '(ยังไม่ได้เลือกสัปดาห์)';
+      document.getElementById('optItemsWeeksCount').textContent = Math.max(1, count);
+      const dailyRowsCount = buildDailyFoodRowsForWeeks(selectedSheetWeeks).length;
+      const dailyLabel = document.getElementById('optDailyFoodCountLabel');
+      if (dailyLabel) dailyLabel.textContent = `(${dailyRowsCount} วันที่เพิ่ม/แก้ไข)`;
+
+      // สรุปรายเดือนส่งได้เฉพาะเมื่อครบทุกสัปดาห์ของเดือนเท่านั้น
+      const fullMonthReady = isFullMonthSaved(selectedSheetWeeks);
+      const sumCb = document.getElementById('optSendSummary');
+      const sumGate = document.getElementById('optSummaryGateLabel');
+      if (sumCb && sumGate) {
+        if (fullMonthReady) {
+          sumCb.disabled = false;
+          sumCb.checked = true;
+          sumGate.textContent = `(ครบ ${state.weeksCount}/${state.weeksCount} สัปดาห์ พร้อมส่งสรุปเดือน!)`;
+          sumGate.className = 'text-emerald-400';
+        } else {
+          sumCb.checked = false;
+          sumCb.disabled = true;
+          sumGate.textContent = `(รอครบ ${state.weeksCount}/${state.weeksCount} สัปดาห์ก่อนจึงจะส่ง)`;
+          sumGate.className = 'text-zinc-500';
+        }
+      }
+
+      document.getElementById('previewCheckedWeeks').textContent = snap.summary.checkedSummary;
+      document.getElementById('previewTotalIncome').textContent = formatBaht(snap.summary.totalMonthlyIncome, true);
+      document.getElementById('previewAccSavings').textContent = formatBaht(snap.summary.accumulatedSavings, true);
+      document.getElementById('previewAccBills').textContent = formatBaht(snap.summary.accumulatedBills, true);
+      document.getElementById('previewAccLiving').textContent = formatBaht(snap.summary.totalMonthlyLiving, true);
+
+      const noWeekWarn = document.getElementById('sheetNoWeekWarning');
+      if (count === 0) {
+        noWeekWarn.classList.remove('hidden');
+      } else {
+        noWeekWarn.classList.add('hidden');
+      }
+
+      const sendBtn = document.getElementById('confirmSendSheetBtn');
+      sendBtn.disabled = !sheetConfig.webAppUrl || count === 0;
+    }
+
+    function openSaveSheetModal(presetWeekIndices = null) {
+      if (Array.isArray(presetWeekIndices) && presetWeekIndices.length > 0) {
+        selectedSheetWeeks = presetWeekIndices.filter(i => i >= 0 && i < state.weeksCount);
+      } else {
+        // เลือกเฉพาะสัปดาห์ที่ติ๊กแล้วและยังไม่เคยบันทึก (กันส่งซ้ำ)
+        selectedSheetWeeks = [];
+        for (let i = 0; i < state.weeksCount; i++) {
+          const alreadySaved = Boolean(state.savedWeeks && state.savedWeeks[i]);
+          if (state.checkedWeeks[i] && !alreadySaved) selectedSheetWeeks.push(i);
+        }
+        // ถ้ายังไม่ติ๊กเลย ให้เลือกสัปดาห์ปัจจุบันที่กำลังกรอกอยู่ (ถ้ายังไม่บันทึก)
+        if (selectedSheetWeeks.length === 0) {
+          const cur = Math.min(state.activeDailyWeek, state.weeksCount - 1);
+          if (!(state.savedWeeks && state.savedWeeks[cur])) {
+            selectedSheetWeeks = [cur];
+          }
+        }
+      }
+
+      const periodBase = getDefaultThaiPeriodLabel();
+      document.getElementById('sheetPeriodInput').value = periodBase;
+      document.getElementById('sheetNoteInput').value = '';
+
+      // ส่งรายการค่าใช้จ่ายอัตโนมัติเฉพาะเมื่อเลือกครบทั้งเดือน (กันแถวซ้ำเมื่อส่งทีละสัปดาห์)
+      document.getElementById('optSendWeeks').checked = true;
+      document.getElementById('optSendItems').checked = selectedSheetWeeks.length === state.weeksCount;
+
+      const alertEl = document.getElementById('sheetNotConfiguredAlert');
+      if (!sheetConfig.webAppUrl) {
+        alertEl.classList.remove('hidden');
+      } else {
+        alertEl.classList.add('hidden');
+      }
+
+      renderSheetWeekSelector();
+
+      const modal = document.getElementById('saveSheetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSaveSheetModal() {
+      const modal = document.getElementById('saveSheetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openSheetConfigModal() {
+      document.getElementById('sheetWebAppUrlInput').value = sheetConfig.webAppUrl || '';
+      const statusBox = document.getElementById('sheetTestStatus');
+      statusBox.classList.add('hidden');
+      statusBox.textContent = '';
+      updateSheetStatusUI();
+
+      const modal = document.getElementById('sheetConfigModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSheetConfigModal() {
+      const modal = document.getElementById('sheetConfigModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSheetConfig() {
+      const url = document.getElementById('sheetWebAppUrlInput').value.trim();
+      if (url && !url.startsWith('https://script.google.com/')) {
+        showToast('ลิงก์ควรขึ้นต้นด้วย https://script.google.com/macros/s/...', 'error');
+        return;
+      }
+      sheetConfig.webAppUrl = url;
+      persistSheetConfig();
+      showToast(url ? 'บันทึกลิงก์ Google Sheet เรียบร้อยแล้ว กำลังดึงข้อมูลล่าสุด...' : 'ล้างลิงก์ Google Sheet แล้ว', 'success');
+      if (url) {
+        syncFromGoogleSheet(false);
+      }
+    }
+
+    function parseThaiDateLabelToIso(label) {
+      const m = String(label || '').match(/(\d{1,2})\s+([^\s]+)\s+(\d{4})/);
+      if (m) {
+        const day = Number(m[1]);
+        const mIdx = THAI_MONTHS_SHORT.indexOf(m[2]);
+        const yearAD = Number(m[3]) - 543;
+        if (mIdx >= 0 && yearAD > 1900) {
+          return `${yearAD}-${String(mIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+      }
+      const { year, monthIndex } = getSelectedYearMonth();
+      return `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+    }
+
+    function mapExtraAllocLabelToKey(label) {
+      const txt = String(label || '').trim();
+      if (txt.includes('กินอยู่')) return 'living';
+      if (txt.includes('บิล')) return 'bills';
+      return 'savings';
+    }
+
+    function applySheetSyncData(json, period) {
+      const weeks = Array.isArray(json.weeks) ? json.weeks : [];
+      const dailyFood = Array.isArray(json.dailyFood) ? json.dailyFood : [];
+      const extraIncomes = Array.isArray(json.extraIncomes) ? json.extraIncomes : [];
+
+      // ล้างสถานะของเดือนที่เลือกก่อน เพื่อแทนที่ด้วยข้อมูลจริงล่าสุดจาก Google Sheet
+      state.checkedWeeks = Array(MAX_CAL_WEEKS).fill(false);
+      state.weekIncomes = Array(MAX_CAL_WEEKS).fill(null);
+      state.savedWeeks = Array(MAX_CAL_WEEKS).fill(null);
+      state.dailyExpenses = createEmptyDailyExpenses();
+      state.savedDailyFood = createEmptySavedDailyFood();
+      state.extraIncomes = [];
+      editingWeekIdx = null;
+
+      weeks.forEach(w => {
+        const idx = Number(w.weekNumber) - 1;
+        if (idx >= 0 && idx < MAX_CAL_WEEKS) {
+          state.weekIncomes[idx] = Number(w.income) || 0;
+          state.checkedWeeks[idx] = Boolean(w.checked);
+          state.savedWeeks[idx] = createSavedWeekSnapshot(idx, w.savedAt || '', period);
+        }
+      });
+
+      dailyFood.forEach(d => {
+        const wIdx = Number(d.weekNumber) - 1;
+        const dIdx = Number(d.dayNumber) - 1;
+        if (wIdx >= 0 && wIdx < MAX_DAILY_WEEKS && dIdx >= 0 && dIdx < MAX_DAYS_PER_WEEK) {
+          const amt = Number(d.amount) || 0;
+          const note = String(d.note || '');
+          state.dailyExpenses[wIdx][dIdx] = { amount: amt, note };
+          state.savedDailyFood[wIdx][dIdx] = {
+            hasVal: true,
+            amount: amt,
+            note,
+            cumulativeSpent: Number(d.cumulativeSpent) || 0,
+            remainingAfter: Number(d.remainingAfter) || 0,
+            savedAt: d.savedAt || ''
+          };
+        }
+      });
+
+      for (let wIdx = 0; wIdx < MAX_DAILY_WEEKS; wIdx++) {
+        const hasAny = state.savedDailyFood[wIdx].some(Boolean);
+        if (hasAny) {
+          const st = getDailyWeekStats(wIdx);
+          st.dayDetails.forEach((d, dIdx) => {
+            if (state.savedDailyFood[wIdx][dIdx]) {
+              state.savedDailyFood[wIdx][dIdx].cumulativeSpent = Number(d.cumulativeSpent.toFixed(2));
+              state.savedDailyFood[wIdx][dIdx].remainingAfter = Number(d.remainingAfter.toFixed(2));
+            }
+          });
+        }
+      }
+
+      extraIncomes.forEach((ex, i) => {
+        state.extraIncomes.push({
+          id: `extra_sync_${Date.now()}_${i}`,
+          date: parseThaiDateLabelToIso(ex.dateLabel),
+          title: ex.title || 'รายรับพิเศษ',
+          amount: Number(ex.amount) || 0,
+          allocation: mapExtraAllocLabelToKey(ex.allocationLabel),
+          synced: true
+        });
+      });
+
+      saveState();
+      renderAll();
+
+      return {
+        weeksCount: weeks.length,
+        dailyCount: dailyFood.length,
+        extraCount: extraIncomes.length
+      };
+    }
+
+    async function syncFromGoogleSheet(silent = false) {
+      if (!sheetConfig.webAppUrl) {
+        if (!silent) {
+          openSheetConfigModal();
+          showToast('กรุณาวาง Web App URL ก่อนดึงข้อมูลจาก Google Sheet', 'error');
+        }
+        return;
+      }
+
+      const period = getDefaultThaiPeriodLabel();
+      const btn = document.getElementById('syncFromSheetBtn');
+      const icon = document.getElementById('syncFromSheetIcon');
+      const btnText = document.getElementById('syncFromSheetBtnText');
+      if (btn) btn.disabled = true;
+      if (icon) icon.classList.add('animate-spin');
+      if (btnText) btnText.textContent = 'กำลังซิงก์...';
+
+      try {
+        const sep = sheetConfig.webAppUrl.includes('?') ? '&' : '?';
+        const url = `${sheetConfig.webAppUrl}${sep}action=load&period=${encodeURIComponent(period)}&pin=${encodeURIComponent(sheetConfig.pin || '')}`;
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+
+        if (json.status === 'unauthorized') {
+          handleUnauthorizedResponse(json.message);
+          return;
+        }
+
+        if (json.status === 'ok' && json.action === 'load') {
+          if (json.spreadsheetUrl) {
+            sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+            persistSheetConfig();
+          }
+          const counts = applySheetSyncData(json, period);
+          const totalLoaded = counts.weeksCount + counts.dailyCount + counts.extraCount;
+          if (!silent) {
+            showToast(
+              totalLoaded > 0
+                ? `ซิงก์ข้อมูล "${period}" สำเร็จ! (${counts.weeksCount} งวด, ค่ากิน ${counts.dailyCount} วัน, รายรับพิเศษ ${counts.extraCount} รายการ)`
+                : `ซิงก์สำเร็จ — ยังไม่มีข้อมูลของ "${period}" ใน Google Sheet`,
+              'success'
+            );
+          } else if (totalLoaded > 0) {
+            showToast(`ดึงข้อมูล "${period}" จาก Google Sheet ล่าสุดแล้ว`, 'success');
+          }
+        } else if (json.status === 'ok') {
+          if (!silent) {
+            showToast('กรุณาอัปเดต Apps Script เป็นเวอร์ชันใหม่เพื่อเปิดใช้งานการดึงข้อมูลข้ามเครื่อง', 'error');
+          }
+        } else {
+          throw new Error(json.message || 'ดึงข้อมูลไม่สำเร็จ');
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast(`ดึงข้อมูลจาก Sheet ไม่สำเร็จ: ${err.message}`, 'error');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('animate-spin');
+        if (btnText) btnText.textContent = 'ดึงจาก Sheet';
+      }
+    }
+
+    async function testSheetConnection() {
+      const url = document.getElementById('sheetWebAppUrlInput').value.trim();
+      const statusBox = document.getElementById('sheetTestStatus');
+      const btn = document.getElementById('testSheetBtn');
+
+      if (!url) {
+        statusBox.className = 'mt-2 text-xs rounded-xl px-3 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-200';
+        statusBox.textContent = 'กรุณาวาง Web App URL ก่อนทดสอบ';
+        statusBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'กำลังทดสอบ...';
+      statusBox.classList.add('hidden');
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}pin=${encodeURIComponent(sheetConfig.pin || '')}`, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (json.status === 'unauthorized') {
+          statusBox.className = 'mt-2 text-xs rounded-xl px-3 py-2 bg-amber-500/15 border border-amber-500/35 text-amber-200';
+          statusBox.textContent = '🔒 เชื่อมต่อติดแล้ว แต่ต้องยืนยันรหัส PIN ให้ถูกต้องก่อน';
+          statusBox.classList.remove('hidden');
+          return;
+        }
+        if (json.status === 'ok') {
+          sheetConfig.webAppUrl = url;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+
+          statusBox.className = 'mt-2 text-xs rounded-xl px-3 py-2 bg-emerald-500/15 border border-emerald-500/35 text-emerald-300';
+          statusBox.textContent = `✓ เชื่อมต่อสำเร็จ! ชื่อไฟล์: ${json.spreadsheetName || 'Google Sheet'}`;
+          statusBox.classList.remove('hidden');
+        } else {
+          throw new Error(json.message || 'ไม่สามารถเชื่อมต่อได้');
+        }
+      } catch (err) {
+        statusBox.className = 'mt-2 text-xs rounded-xl px-3 py-2 bg-red-500/15 border border-red-500/35 text-red-300';
+        statusBox.textContent = `✗ เชื่อมต่อไม่สำเร็จ: ตรวจสอบว่า Deploy เป็น "ทุกคน (Anyone)" และใช้ URL ลงท้ายด้วย /exec (${err.message})`;
+        statusBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ทดสอบการเชื่อมต่อ';
+      }
+    }
+
+    async function copyAppsScriptCode() {
+      try {
+        await navigator.clipboard.writeText(APPS_SCRIPT_CODE);
+        showToast('คัดลอกโค้ด Apps Script แล้ว! นำไปวางใน Google Sheets ได้เลย', 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = APPS_SCRIPT_CODE;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('คัดลอกโค้ด Apps Script แล้ว!', 'success');
+      }
+    }
+
+    async function submitToGoogleSheet() {
+      if (!sheetConfig.webAppUrl) {
+        closeSaveSheetModal();
+        openSheetConfigModal();
+        return;
+      }
+
+      const sendSummary = document.getElementById('optSendSummary').checked;
+      const sendWeeks = document.getElementById('optSendWeeks').checked;
+      const sendItems = document.getElementById('optSendItems').checked;
+      const sendDailyFood = document.getElementById('optSendDailyFood').checked;
+
+      if (!sendSummary && !sendWeeks && !sendItems && !sendDailyFood) {
+        showToast('กรุณาเลือกอย่างน้อย 1 แผ่นงานที่จะส่งข้อมูล', 'error');
+        return;
+      }
+
+      if (selectedSheetWeeks.length === 0) {
+        showToast('กรุณาเลือกอย่างน้อย 1 สัปดาห์ที่จะส่งข้อมูล', 'error');
+        return;
+      }
+
+      const periodLabel = document.getElementById('sheetPeriodInput').value.trim() || getDefaultThaiPeriodLabel();
+      const note = document.getElementById('sheetNoteInput').value.trim();
+      const snap = computeSheetSnapshot(selectedSheetWeeks);
+      const dailyFood = sendDailyFood ? buildDailyFoodRowsForWeeks(selectedSheetWeeks) : [];
+      const fullMonthReady = isFullMonthSaved(selectedSheetWeeks);
+      const fullMonthSummary = (sendSummary && fullMonthReady)
+        ? computeSheetSnapshot(Array.from({ length: state.weeksCount }, (_, idx) => idx)).summary
+        : null;
+
+      const payload = {
+        pin: sheetConfig.pin,
+        periodLabel,
+        note,
+        summary: fullMonthSummary,
+        weeks: sendWeeks ? snap.weeks : [],
+        items: sendItems ? snap.items : [],
+        dailyFood
+      };
+
+      const btn = document.getElementById('confirmSendSheetBtn');
+      const btnText = document.getElementById('sendSheetBtnText');
+      btn.disabled = true;
+      btnText.textContent = 'กำลังส่งข้อมูล...';
+
+      try {
+        const res = await fetch(sheetConfig.webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow'
+        });
+
+        const json = await res.json();
+        if (json.status === 'ok') {
+          const savedAt = json.savedAt || new Date().toLocaleString('th-TH');
+          sheetConfig.lastSyncAt = savedAt;
+          if (json.spreadsheetUrl) sheetConfig.spreadsheetUrl = json.spreadsheetUrl;
+          persistSheetConfig();
+
+          if (!Array.isArray(state.savedWeeks) || state.savedWeeks.length !== MAX_CAL_WEEKS) state.savedWeeks = Array(MAX_CAL_WEEKS).fill(null);
+          selectedSheetWeeks.forEach(wIdx => {
+            state.savedWeeks[wIdx] = createSavedWeekSnapshot(wIdx, savedAt, periodLabel);
+            if (sendDailyFood) markDailyFoodSynced(wIdx, savedAt);
+          });
+          editingWeekIdx = null;
+
+          // เลื่อนไปสัปดาห์ถัดไปเฉพาะเมื่อสัปดาห์ที่ส่งกรอกค่ากินครบทุกวันของสัปดาห์นั้นแล้ว
+          const maxSent = Math.max(...selectedSheetWeeks);
+          const maxSentStats = getDailyWeekStats(maxSent);
+          let nextMsg = '';
+          if (maxSentStats.loggedDays === maxSentStats.totalDays && maxSent + 1 < state.weeksCount) {
+            state.activeDailyWeek = maxSent + 1;
+            nextMsg = ` → เลื่อนไปสัปดาห์ที่ ${maxSent + 2} ให้แล้ว`;
+          }
+          saveState();
+          renderWeeklyTracker();
+          renderDailyFoodTracker();
+
+          closeSaveSheetModal();
+          showToast(
+            `บันทึก "${periodLabel}" ลง Google Sheet สำเร็จแล้ว!${nextMsg}`,
+            'success',
+            json.spreadsheetUrl || sheetConfig.spreadsheetUrl
+          );
+        } else {
+          throw new Error(json.message || 'ส่งข้อมูลไม่สำเร็จ');
+        }
+      } catch (err) {
+        showToast(`ส่งข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'ยืนยันส่งข้อมูล';
+      }
+    }
+
+    function showToast(message, type = 'success', linkUrl = '') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-950/95 border-red-500/40 text-red-200'
+        : 'bg-zinc-900/95 border-emerald-500/40 text-emerald-200';
+
+      toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm backdrop-blur-md transition-all duration-300 ${colors}`;
+      const linkHtml = linkUrl
+        ? ` <a href="${linkUrl}" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-white hover:text-emerald-300 ml-1">เปิดดู Sheet ↗</a>`
+        : '';
+
+      toast.innerHTML = `
+        <span class="shrink-0 mt-0.5">${type === 'error' ? '⚠️' : '✅'}</span>
+        <div class="leading-relaxed">${message}${linkHtml}</div>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 4500);
+    }
+
+    // Close modals on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAddModal();
+        closeResetModal();
+        closeSaveSheetModal();
+        closeSheetConfigModal();
+      }
+    });
+
+    // Initial render
+    renderAll();
+    updateSheetStatusUI();
+    if (!sheetConfig.pin) {
+      showPinLockModal();
+    } else if (sheetConfig.webAppUrl) {
+      syncFromGoogleSheet(true);
+    }
+  </script>
+</body>
+</html>
